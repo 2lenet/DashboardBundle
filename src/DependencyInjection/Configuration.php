@@ -28,6 +28,11 @@ class Configuration implements ConfigurationInterface
                         'FQCN of your StaticWidgetProviderInterface implementation. Only required to use the static dashboard.'
                     )
                 ->end()
+                ->scalarNode('admin_role')
+                    ->defaultValue('ROLE_SUPER_ADMIN')
+                    ->cannotBeEmpty()
+                    ->info('Role allowed to set its dashboard as the default one, and to reset all the dashboards.')
+                ->end()
             ->end();
 
         return $treeBuilder;

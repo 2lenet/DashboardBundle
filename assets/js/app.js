@@ -119,6 +119,62 @@ onLoad(() => {
 });
 
 /**
+ * Every request that changes something is a POST carrying the csrf token of the page. The token is
+ * read from the page and never rendered in the widgets, because the html of a widget can be cached.
+ */
+function csrfToken() {
+    return document.querySelector(".grid-stack").dataset.csrfToken;
+}
+
+function post(url, body = undefined) {
+    return fetch(url, {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken()},
+        body
+    });
+}
+
+/**
+ * The post-it saves what is typed, once the user stops typing for a moment.
+ */
+const POST_IT_DELAY = 500;
+const postItTimers = new Map();
+
+document.addEventListener("input", (event) => {
+    const form = event.target.closest("form.dashboard-widget-post-it");
+    if (!form) {
+        return;
+    }
+
+    clearTimeout(postItTimers.get(form));
+    postItTimers.set(form, setTimeout(() => {
+        postItTimers.delete(form);
+        post(form.dataset.saveUrl, new FormData(form));
+    }, POST_IT_DELAY));
+});
+
+/**
+ * Plain html forms: the widget ones get the token when submitted, the others ask for a confirmation.
+ */
+document.addEventListener("submit", (event) => {
+    const form = event.target;
+
+    if (form.matches("form[data-lle-dashboard-confirm]") && !window.confirm(form.dataset.lleDashboardConfirm)) {
+        event.preventDefault();
+
+        return;
+    }
+
+    if (form.matches("form[data-lle-dashboard-form]") && !form.querySelector("input[name=_dashboard_token]")) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "_dashboard_token";
+        input.value = csrfToken();
+        form.appendChild(input);
+    }
+});
+
+/**
  * initialize DOM widget element
  */
 function createWidgetElement(html) {
@@ -160,7 +216,7 @@ function initializeAddWidget(grid) {
             let type = e.target.dataset.type;
             let url = Routing.generate("add_widget", {type: type});
 
-            fetch(url)
+            post(url)
                 .then((response) => {
                     response.text().then((html) => {
                         let widget = createWidgetElement(html);
@@ -183,11 +239,12 @@ function initializeChangeHandler(grid) {
         }
     });
 
-    grid.on('resize', function (event, widget) {
+    // only once the widget is released: not on every move of the mouse
+    grid.on('resizestop', function (event, widget) {
         updateWidget(widget);
     });
 
-    grid.on('drag', function (event, widget) {
+    grid.on('dragstop', function (event, widget) {
         updateWidget(widget);
     });
 }
@@ -198,7 +255,7 @@ function initializeButtons(widget) {
         .addEventListener("click", () => {
             toggleSpin();
             let url = Routing.generate("remove_widget", {id: widget.id});
-            fetch(url)
+            post(url)
                 .then(() => {
                     location.reload();
                 });
@@ -281,7 +338,7 @@ function updateWidget(widget) {
         height: widget.getAttribute('gs-h'),
     });
 
-    fetch(url);
+    post(url);
 }
 
 function saveTitleInput(grid, input) {
@@ -289,11 +346,10 @@ function saveTitleInput(grid, input) {
     toggleSpin();
 
     let url = Routing.generate("update_title", {
-        id: input.dataset.widgetid,
-        title: input.value
+        id: input.dataset.widgetid
     });
 
-    fetch(url)
+    post(url, new URLSearchParams({title: input.value}))
         .catch(() => {
             input.value = "#ERROR";
         })

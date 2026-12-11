@@ -1,5 +1,8 @@
 name: Validate
 
+permissions:
+    contents: read
+
 on:
     push:
         branches: [main]
@@ -8,7 +11,7 @@ on:
 
 jobs:
     php-coding-standard:
-        name: "PHP Coding Standard ${{ matrix.php-version }}"
+        name: "PHP Coding Standard ${{ matrix.php_version }}"
 
         runs-on: ubuntu-latest
         strategy:
@@ -16,26 +19,48 @@ jobs:
                 php_version: [8.4]
 
         steps:
-            -   uses: actions/checkout@v2
+            -   uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+                with:
+                    persist-credentials: false
 
             -   name: 'Validate composer.json'
                 run: composer validate
 
-            -   name: 'Cache Composer packages'
-                id: composer-cache
-                uses: actions/cache@v4
-                with:
-                    path: vendor
-                    key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
-                    restore-keys: |
-                        ${{ runner.os }}-php-
-
             -   name: 'Install dependencies with Composer'
-                uses: php-actions/composer@v5
+                uses: php-actions/composer@8a65f0d3c6a1d17ca4800491a40b5756a4c164f3 # v6.1.2
                 with:
                     php_version: ${{ matrix.php_version }}
                     version: 2
                     args: --profile --ignore-platform-reqs
 
+            -   name: 'Audit dependencies'
+                run: composer audit --abandoned=report
+
             -   name: 'PHP CodeSniffer Validations'
                 run: vendor/bin/phpcs
+
+    front:
+        name: "Front build and audit"
+
+        runs-on: ubuntu-latest
+
+        steps:
+            -   uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+                with:
+                    persist-credentials: false
+
+            -   uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+                with:
+                    node-version: 24
+
+            -   name: 'Install the front dependencies'
+                run: npm ci --ignore-scripts
+
+            -   name: 'Audit the front dependencies shipped to the browsers'
+                run: npm audit --omit=dev
+
+            -   name: 'Build the bundles'
+                run: npm run build
+
+            -   name: 'Check that the committed bundles are the ones built from the sources'
+                run: git diff --exit-code -- src/Resources/public

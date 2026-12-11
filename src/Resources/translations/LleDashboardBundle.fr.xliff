@@ -74,6 +74,18 @@
                 <source>widget.loadingError</source>
                 <target>Le widget n'a pas pu être chargé</target>
             </trans-unit>
+            <trans-unit id="reset_widgets.confirm">
+                <source>reset_widgets.confirm</source>
+                <target>Remettre les widgets par défaut ? Votre dashboard actuel sera remplacé.</target>
+            </trans-unit>
+            <trans-unit id="dashboard.administration.set_as_default.confirm">
+                <source>dashboard.administration.set_as_default.confirm</source>
+                <target>Utiliser mon dashboard comme dashboard par défaut ? L'ancien dashboard par défaut sera supprimé.</target>
+            </trans-unit>
+            <trans-unit id="dashboard.administration.delete_all.confirm">
+                <source>dashboard.administration.delete_all.confirm</source>
+                <target>Réinitialiser les dashboards de TOUS les utilisateurs ? Cette action est irréversible.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -26,6 +26,24 @@ dashboard_widgets:
     resource: "@LleDashboardBundle/Resources/config/routes.yaml"
 ```
 
+The dashboard routes require an authenticated user (`IS_AUTHENTICATED`) on their own, but keep them behind your
+firewall too, so that anonymous visitors are sent to your login page:
+
+```yaml
+# config/packages/security.yaml
+access_control:
+    - { path: ^/dashboard, roles: ROLE_USER }
+```
+
+The role allowed to set its dashboard as the default one, and to reset all the dashboards, is `ROLE_SUPER_ADMIN`.
+To use another one:
+
+```yaml
+# config/packages/lle_dashboard.yaml
+lle_dashboard:
+    admin_role: ROLE_ADMIN
+```
+
 You will also need to update your database to have the widgets table.
 ```
 php bin/console make:migration
@@ -183,6 +201,30 @@ class InterventionWidgetType extends AbstractType
 ```
 
 The result of the form will overwrite the config property, in a JSON format.
+
+### Validating the config
+
+The dashboard saves what the browser posts, so the config must be validated on the server. Override
+`getConfigForm()` and return the form your widget displays (the one created by `createForm()`): the posted config is
+submitted to it and is only saved when the form is valid (otherwise the answer is a 422 with the errors).
+
+```php
+public function getConfigForm(): FormInterface
+{
+    // no csrf_protection: the save request already carries the token of the dashboard
+    return $this->createForm(InterventionWidgetType::class, null, ['csrf_protection' => false]);
+}
+
+public function render()
+{
+    return $this->twig("widget/cake_widget.html.twig", [
+        "config_form" => $this->getConfigForm()->createView(),
+    ]);
+}
+```
+
+Without `getConfigForm()`, the config is only checked for its shape: scalars in at most 3 levels of arrays, 64 KB at
+most. Never trust `getConfig()` more than that in such a widget: cast and bound what you use.
 
 To retrieve your form value in the widget : `$this->getConfig("etat");`
 
@@ -566,6 +608,11 @@ A static widget can let each user configure — typically filter — the data it
 size stay the same for everyone: only the values each user submits through the widget's config form are stored, one
 row per user and per widget key.
 
+> :warning: The values a user submits are merged over the config of the widget, so a field of the form can overwrite a
+> key of that config. Only expose display preferences (a period, a sort, a filter the user may choose), never a key
+> that limits what the user is allowed to see (a perimeter, a customer, an identifier). The form is always protected by
+> its csrf token, a widget cannot turn it off with `csrf_protection => false`.
+
 ### 1. Declare the config form in the widget
 
 ```php
@@ -690,6 +737,17 @@ public function isStaticPrintable(): bool
 {
     return false;
 }
+```
+
+# When a user is deleted
+
+The widgets and the static widget configurations are linked to the user by value only (there is no foreign key), so
+they stay in the database when the user is deleted. Remove them when you delete the user, for example in a Doctrine
+`preRemove` listener or in your delete action:
+
+```php
+$widgetRepository->deleteMyWidgets($user->getId());
+$staticWidgetConfigRepository->removeByUserIdentifier($user->getUserIdentifier());
 ```
 
 # Understand the data structure

@@ -60,7 +60,7 @@ class StaticWidgetConfigService
         }
 
         $submittedValues = $request->request->all($form->getName());
-        unset($submittedValues[self::CSRF_FIELD]);
+        unset($submittedValues[$form->getConfig()->getOption('csrf_field_name', self::CSRF_FIELD)]);
 
         $stored = $this->repository->findOneByUserAndWidget($userIdentifier, $widgetKey)
             ?? new StaticWidgetConfig($userIdentifier, $widgetKey);
@@ -141,11 +141,17 @@ class StaticWidgetConfigService
         /** @var class-string<FormTypeInterface<mixed>> $formType */
         $formType = $widget->getConfigFormType();
 
+        $options = $widget->getConfigFormOptions();
+        // the form is what protects the saving from a forged request: a widget cannot turn it off
+        if ($this->formRegistry->getType($formType)->getOptionsResolver()->isDefined(self::CSRF_OPTION)) {
+            $options[self::CSRF_OPTION] = true;
+        }
+
         return $this->formFactory->createNamed(
             self::FORM_NAME_PREFIX . $widgetKey,
             $formType,
             $values,
-            $widget->getConfigFormOptions(),
+            $options,
         );
     }
 

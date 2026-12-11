@@ -9,33 +9,59 @@ use Lle\DashboardBundle\Service\WidgetCompacterService;
 use Lle\DashboardBundle\Service\WidgetProvider;
 use Lle\DashboardBundle\Widgets\AbstractWidget;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
+#[IsGranted('IS_AUTHENTICATED')]
 class DashboardController extends AbstractController
 {
+    /**
+     * Id of the token protecting every action that changes something. The javascript sends it in
+     * the X-CSRF-Token header, a plain html form in the _dashboard_token field.
+     */
+    public const string CSRF_TOKEN_ID = 'lle_dashboard';
+    public const string CSRF_HEADER = 'X-CSRF-Token';
+    public const string CSRF_FIELD = '_dashboard_token';
+
+    // limits of a config without a form to validate it
+    public const int CONFIG_MAX_DEPTH = 3;
+    public const int CONFIG_MAX_SIZE = 65536;
+
+    // limits of the position and the size of a widget (the grid has 12 columns), and of a title
+    public const int LAYOUT_MAX_COLUMNS = 12;
+    public const int LAYOUT_MAX_ROWS = 10000;
+    public const int TITLE_MAX_LENGTH = 255;
+
     public function __construct(
         private EntityManagerInterface $em,
         private TokenStorageInterface $tokenStorage,
         private WidgetCompacterService $widgetCompacter,
         protected CacheInterface $cache,
-        protected KernelInterface $kernel
+        protected KernelInterface $kernel,
+        #[Autowire(param: 'lle_dashboard.admin_role')]
+        protected string $adminRole = 'ROLE_SUPER_ADMIN',
     ) {
     }
 
-    #[Route('/dashboard/add_widget/{type}', name: 'add_widget', options: ['expose' => true])]
-    public function addWidget(WidgetProvider $provider, mixed $type): Response
+    #[Route('/dashboard/add_widget/{type}', name: 'add_widget', options: ['expose' => true], methods: ['POST'])]
+    public function addWidget(Request $request, WidgetProvider $provider, string $type): Response
     {
-        /** @var WidgetTypeInterface $widgetType */
-        $widgetType = $provider->getWidgetType($type);
+        $this->denyUnlessValidCsrfToken($request);
+
+        $widgetType = $this->getGrantedWidgetType($provider, $type);
 
         /** @var UserInterface $user */
         $user = $this->getUser();
@@ -57,54 +83,65 @@ class DashboardController extends AbstractController
         return $this->forward(self::class . '::renderWidget', ['id' => $widget->getId()]);
     }
 
-    #[Route('/dashboard/remove_widget/{id}', name: 'remove_widget', options: ['expose' => true])]
-    public function removeWidget(int $id): JsonResponse
+    #[Route('/dashboard/remove_widget/{id}', name: 'remove_widget', options: ['expose' => true], methods: ['POST'])]
+    public function removeWidget(Request $request, int $id): JsonResponse
     {
-        $widgetRepository = $this->em->getRepository(Widget::class);
-        $widget = $widgetRepository->find($id);
+        $this->denyUnlessValidCsrfToken($request);
 
-        if ($widget) {
-            $this->em->remove($widget);
+        $widget = $this->getOwnedWidget($id);
+        $this->em->remove($widget);
 
-            /** @var UserInterface $user */
-            $user = $this->getUser();
+        /** @var UserInterface $user */
+        $user = $this->getUser();
 
-            $widgets = $widgetRepository->getWidgetsOrderedByY($user);
-            $this->widgetCompacter->compactY($widgets);
+        $widgets = $this->em->getRepository(Widget::class)->getWidgetsOrderedByY($user);
+        $this->widgetCompacter->compactY($widgets);
 
-            $this->em->flush();
-        }
+        $this->em->flush();
 
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', options: ['expose' => true])]
-    public function updateWidget(int $id, ?int $x, ?int $y, ?int $width, ?int $height): JsonResponse
+    #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', options: ['expose' => true], methods: ['POST'])]
+    public function updateWidget(Request $request, int $id, ?int $x, ?int $y, ?int $width, ?int $height): JsonResponse
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $this->denyUnlessValidCsrfToken($request);
 
-        if ($widget) {
-            $widget
-                ->setX($x)
-                ->setY($y)
-                ->setWidth($width)
-                ->setHeight($height);
-
-            $this->em->flush();
+        if (
+            $x === null || $x < 0 || $x >= self::LAYOUT_MAX_COLUMNS
+            || $y === null || $y < 0 || $y > self::LAYOUT_MAX_ROWS
+            || $width === null || $width < 1 || $width > self::LAYOUT_MAX_COLUMNS
+            || $height === null || $height < 1 || $height > self::LAYOUT_MAX_ROWS
+        ) {
+            throw new BadRequestHttpException('The position or the size of the widget is out of the grid.');
         }
+
+        $widget = $this->getOwnedWidget($id);
+        $widget
+            ->setX($x)
+            ->setY($y)
+            ->setWidth($width)
+            ->setHeight($height);
+
+        $this->em->flush();
 
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/update_title/{id}/{title}', name: 'update_title', options: ['expose' => true])]
-    public function updateWidgetTitle(int $id, ?string $title): JsonResponse
+    #[Route('/dashboard/update_title/{id}', name: 'update_title', options: ['expose' => true], methods: ['POST'])]
+    public function updateWidgetTitle(Request $request, int $id): JsonResponse
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $this->denyUnlessValidCsrfToken($request);
 
-        if ($widget) {
-            $widget->setTitle($title);
-            $this->em->flush();
+        // an empty title gives back the default one
+        $title = trim($request->request->getString('title'));
+        if (mb_strlen($title) > self::TITLE_MAX_LENGTH) {
+            throw new BadRequestHttpException('The title is too long.');
         }
+
+        $widget = $this->getOwnedWidget($id);
+        $widget->setTitle($title !== '' ? $title : null);
+        $this->em->flush();
 
         return new JsonResponse(true);
     }
@@ -112,32 +149,53 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/render_widget/{id}', name: 'render_widget', options: ['expose' => true])]
     public function renderWidget(WidgetProvider $provider, int $id): Response
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $widget = $this->getOwnedWidget($id);
 
-        if ($widget) {
-            /** @var WidgetTypeInterface $widgetType */
-            $widgetType = $provider->getWidgetType((string)$widget->getType());
-            $widgetType->setParams($widget);
-            $content = $this->getWidgetContent($widgetType);
+        $widgetType = $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
 
-            return new Response($content);
-        }
-
-        throw $this->createNotFoundException();
+        return new Response($this->getWidgetContent($widgetType));
     }
 
-    #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config')]
-    public function saveConfig(Request $request, int $id, mixed $form): Response
+    #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config', methods: ['POST'])]
+    public function saveConfig(WidgetProvider $provider, Request $request, int $id, string $form): Response
     {
-        $params = $request->request->all();
-        /** @var array|null $config */
-        $config = array_key_exists($form, $params) ? $params[$form] : null;
+        $this->denyUnlessValidCsrfToken($request);
 
-        $widget = $this->em->getRepository(Widget::class)->find($id);
-        if ($widget) {
-            $widget->setConfig($config);
-            $this->em->flush();
+        $widget = $this->getOwnedWidget($id);
+        $widgetType = $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
+
+        // the name of a form created by a widget always ends with the id of the widget
+        if (!str_ends_with($form, '_' . $widget->getId())) {
+            throw $this->createNotFoundException(sprintf('The form "%s" is not a form of the widget.', $form));
         }
+
+        /** @var array<string, mixed>|null $config */
+        $config = $request->request->has($form) ? $request->request->all($form) : null;
+
+        $configForm = $widgetType instanceof AbstractWidget ? $widgetType->getConfigForm() : null;
+        if ($configForm) {
+            if ($configForm->getName() !== $form) {
+                throw $this->createNotFoundException(sprintf('The form "%s" is not the form of the widget.', $form));
+            }
+
+            // the config is stored as it was posted, the form only says whether it is acceptable
+            unset($config['_token']);
+            $configForm->submit($config ?? []);
+            // the validator is what reports the fields the form does not know: do not depend on it
+            if ($configForm->getExtraData()) {
+                $configForm->addError(new FormError('This form should not contain extra fields.'));
+            }
+            if (!$configForm->isValid()) {
+                return $this->createInvalidConfigResponse($request, $configForm);
+            }
+        }
+
+        if ($config !== null && !$this->isStorableConfig($config)) {
+            throw new BadRequestHttpException('The widget config is too deep or too big.');
+        }
+
+        $widget->setConfig($config);
+        $this->em->flush();
 
         if ($request->isXmlHttpRequest()) {
             return new JsonResponse("OK");
@@ -149,16 +207,15 @@ class DashboardController extends AbstractController
     /**
      * Reset config and title of widget.
      */
-    #[Route('/dashboard/widget_reset_config/{id}', name: 'widget_reset_config')]
-    public function resetConfig(int $id): Response
+    #[Route('/dashboard/widget_reset_config/{id}', name: 'widget_reset_config', methods: ['POST'])]
+    public function resetConfig(Request $request, int $id): Response
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $this->denyUnlessValidCsrfToken($request);
 
-        if ($widget) {
-            $widget->setTitle(null);
-            $widget->setConfig(null);
-            $this->em->flush();
-        }
+        $widget = $this->getOwnedWidget($id);
+        $widget->setTitle(null);
+        $widget->setConfig(null);
+        $this->em->flush();
 
         return $this->redirectToRoute("homepage");
     }
@@ -166,9 +223,11 @@ class DashboardController extends AbstractController
     /**
      * Delete current user's widgets.
      */
-    #[Route('/dashboard/delete_my_widgets', name: 'delete_my_widgets')]
-    public function deleteMyWidgets(): Response
+    #[Route('/dashboard/delete_my_widgets', name: 'delete_my_widgets', methods: ['POST'])]
+    public function deleteMyWidgets(Request $request): Response
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $user = $this->getUser();
 
         if ($user && method_exists($user, 'getId')) {
@@ -212,24 +271,29 @@ class DashboardController extends AbstractController
             "widgets_data" => $widgetsView,
             "widgets" => $widgets,
             "widget_types" => $widgetTypes,
+            "is_admin" => $this->isGranted($this->adminRole),
         ));
     }
 
     /**
      * Sets the current user's dashboard as default dashboard
      */
-    #[Route('/dashboard/admin/default')]
-    public function setMyDashboardAsDefault(): Response
+    #[Route('/dashboard/admin/default', methods: ['POST'])]
+    public function setMyDashboardAsDefault(Request $request): Response
     {
-        $this->denyAccessUnlessGranted("ROLE_SUPER_ADMIN");
+        $this->denyAccessUnlessGranted($this->adminRole);
+        $this->denyUnlessValidCsrfToken($request);
 
         $user = $this->getUser();
 
         if ($user && method_exists($user, 'getId')) {
             $repo = $this->em->getRepository(Widget::class);
 
-            $repo->deleteDefaultDashboard()->getQuery()->execute();
-            $repo->setDashboardAsDefault($user->getId())->getQuery()->execute();
+            // all or nothing: a failure between the two queries would leave no default dashboard
+            $this->em->wrapInTransaction(static function () use ($repo, $user): void {
+                $repo->deleteDefaultDashboard()->getQuery()->execute();
+                $repo->setDashboardAsDefault($user->getId())->getQuery()->execute();
+            });
         }
 
         return $this->redirectToRoute("homepage");
@@ -238,10 +302,11 @@ class DashboardController extends AbstractController
     /**
      * Delete all dashboards (not the default one)
      */
-    #[Route('/dashboard/admin/reset-all')]
-    public function deleteAllUserDashboards(): Response
+    #[Route('/dashboard/admin/reset-all', methods: ['POST'])]
+    public function deleteAllUserDashboards(Request $request): Response
     {
-        $this->denyAccessUnlessGranted("ROLE_SUPER_ADMIN");
+        $this->denyAccessUnlessGranted($this->adminRole);
+        $this->denyUnlessValidCsrfToken($request);
 
         $repo = $this->em->getRepository(Widget::class);
 
@@ -253,29 +318,121 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/print_widget/{id}', name: 'print_widget', options: ['expose' => true])]
     public function printWidget(WidgetProvider $provider, int $id): Response
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $widget = $this->getOwnedWidget($id);
 
-        if ($widget) {
-            $widgetType = $provider->getWidgetType((string)$widget->getType());
-            $htmlContent = '';
-            if ($widgetType) {
-                $widgetType->setParams($widget);
-                $widgetContent = $widgetType->render();
+        $widgetType = $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
+        $widgetContent = $widgetType->render();
 
-                $crawler = new Crawler($widgetContent);
-                $htmlContent = $crawler->filter('#widget_body_' . $widget->getId())->first()->html();
+        $crawler = new Crawler($widgetContent);
+        $htmlContent = $crawler->filter('#widget_body_' . $widget->getId())->first()->html();
 
-                return $this->render($widgetType->getTemplateForPrint(), [
-                    'title' => $widget->getTitle() ?? $widgetType->getName(),
-                    'html' => $htmlContent,
-                    'data' => $widgetType->getDataForPrint(),
-                    'cssTags' => $widgetType->getCssTagsForPrint(),
-                    'jsTags' => $widgetType->getJsTagsForPrint(),
-                ]);
-            }
+        return $this->render($widgetType->getTemplateForPrint(), [
+            'title' => $widget->getTitle() ?? $widgetType->getName(),
+            'html' => $htmlContent,
+            'data' => $widgetType->getDataForPrint(),
+            'cssTags' => $widgetType->getCssTagsForPrint(),
+            'jsTags' => $widgetType->getJsTagsForPrint(),
+        ]);
+    }
+
+    /**
+     * Without a form to validate it, the config is only checked for its shape: scalars in a few
+     * levels of arrays, in a reasonable size.
+     */
+    protected function isStorableConfig(mixed $value, int $depth = 0): bool
+    {
+        if ($depth === 0 && strlen((string)json_encode($value)) > self::CONFIG_MAX_SIZE) {
+            return false;
         }
 
-        throw $this->createNotFoundException();
+        if (is_array($value)) {
+            if ($depth >= self::CONFIG_MAX_DEPTH) {
+                return false;
+            }
+
+            foreach ($value as $item) {
+                if (!$this->isStorableConfig($item, $depth + 1)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return $value === null || is_scalar($value);
+    }
+
+    protected function createInvalidConfigResponse(Request $request, FormInterface $form): Response
+    {
+        $errors = [];
+        foreach ($form->getErrors(true) as $error) {
+            $errors[] = $error->getMessage();
+        }
+
+        if ($request->isXmlHttpRequest()) {
+            return new JsonResponse(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        foreach ($errors as $error) {
+            $this->addFlash('danger', $error);
+        }
+
+        return $this->redirectToRoute("homepage");
+    }
+
+    protected function denyUnlessValidCsrfToken(Request $request): void
+    {
+        $token = $request->headers->get(self::CSRF_HEADER) ?? $request->request->get(self::CSRF_FIELD);
+
+        if (!is_string($token) || !$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $token)) {
+            throw $this->createAccessDeniedException('Invalid CSRF token.');
+        }
+    }
+
+    /**
+     * Loads a widget of the current user. A widget of someone else, a default widget (no user)
+     * and an unknown id are all answered with a 404, so that ids cannot be probed.
+     */
+    protected function getOwnedWidget(int $id): Widget
+    {
+        $user = $this->getUser();
+        $userId = $user !== null && method_exists($user, 'getId') ? $user->getId() : null;
+
+        $widget = $userId === null
+            ? null
+            : $this->em->getRepository(Widget::class)->findOneBy(['id' => $id, 'userId' => $userId]);
+
+        if (!$widget instanceof Widget) {
+            throw $this->createNotFoundException(sprintf('There is no widget "%d".', $id));
+        }
+
+        return $widget;
+    }
+
+    /**
+     * Returns the widget type, or fails when it does not exist (404) or when the current user
+     * is not granted it (403): the menu hides such widgets, but the routes must refuse them too.
+     * The widget is the stored one when there is one, because supports() may depend on its params.
+     */
+    protected function getGrantedWidgetType(
+        WidgetProvider $provider,
+        string $type,
+        ?Widget $widget = null,
+    ): WidgetTypeInterface {
+        $widgetType = $provider->getWidgetType($type);
+        if (!$widgetType) {
+            throw $this->createNotFoundException(sprintf('There is no widget type "%s".', $type));
+        }
+
+        if ($widget) {
+            $widgetType->setParams($widget);
+        }
+
+        if (!$widgetType->supports()) {
+            throw $this->createAccessDeniedException(sprintf('The widget type "%s" is not granted.', $type));
+        }
+
+        return $widgetType;
     }
 
     protected function getUser(): ?UserInterface
