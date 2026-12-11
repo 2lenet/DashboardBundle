@@ -60,20 +60,16 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/remove_widget/{id}', name: 'remove_widget', options: ['expose' => true])]
     public function removeWidget(int $id): JsonResponse
     {
-        $widgetRepository = $this->em->getRepository(Widget::class);
-        $widget = $widgetRepository->find($id);
+        $widget = $this->getOwnedWidget($id);
+        $this->em->remove($widget);
 
-        if ($widget) {
-            $this->em->remove($widget);
+        /** @var UserInterface $user */
+        $user = $this->getUser();
 
-            /** @var UserInterface $user */
-            $user = $this->getUser();
+        $widgets = $this->em->getRepository(Widget::class)->getWidgetsOrderedByY($user);
+        $this->widgetCompacter->compactY($widgets);
 
-            $widgets = $widgetRepository->getWidgetsOrderedByY($user);
-            $this->widgetCompacter->compactY($widgets);
-
-            $this->em->flush();
-        }
+        $this->em->flush();
 
         return new JsonResponse(true);
     }
@@ -81,17 +77,14 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', options: ['expose' => true])]
     public function updateWidget(int $id, ?int $x, ?int $y, ?int $width, ?int $height): JsonResponse
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $widget = $this->getOwnedWidget($id);
+        $widget
+            ->setX($x)
+            ->setY($y)
+            ->setWidth($width)
+            ->setHeight($height);
 
-        if ($widget) {
-            $widget
-                ->setX($x)
-                ->setY($y)
-                ->setWidth($width)
-                ->setHeight($height);
-
-            $this->em->flush();
-        }
+        $this->em->flush();
 
         return new JsonResponse(true);
     }
@@ -99,12 +92,9 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/update_title/{id}/{title}', name: 'update_title', options: ['expose' => true])]
     public function updateWidgetTitle(int $id, ?string $title): JsonResponse
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
-
-        if ($widget) {
-            $widget->setTitle($title);
-            $this->em->flush();
-        }
+        $widget = $this->getOwnedWidget($id);
+        $widget->setTitle($title);
+        $this->em->flush();
 
         return new JsonResponse(true);
     }
@@ -112,18 +102,13 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/render_widget/{id}', name: 'render_widget', options: ['expose' => true])]
     public function renderWidget(WidgetProvider $provider, int $id): Response
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $widget = $this->getOwnedWidget($id);
 
-        if ($widget) {
-            /** @var WidgetTypeInterface $widgetType */
-            $widgetType = $provider->getWidgetType((string)$widget->getType());
-            $widgetType->setParams($widget);
-            $content = $this->getWidgetContent($widgetType);
+        /** @var WidgetTypeInterface $widgetType */
+        $widgetType = $provider->getWidgetType((string)$widget->getType());
+        $widgetType->setParams($widget);
 
-            return new Response($content);
-        }
-
-        throw $this->createNotFoundException();
+        return new Response($this->getWidgetContent($widgetType));
     }
 
     #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config')]
@@ -133,11 +118,9 @@ class DashboardController extends AbstractController
         /** @var array|null $config */
         $config = array_key_exists($form, $params) ? $params[$form] : null;
 
-        $widget = $this->em->getRepository(Widget::class)->find($id);
-        if ($widget) {
-            $widget->setConfig($config);
-            $this->em->flush();
-        }
+        $widget = $this->getOwnedWidget($id);
+        $widget->setConfig($config);
+        $this->em->flush();
 
         if ($request->isXmlHttpRequest()) {
             return new JsonResponse("OK");
@@ -152,13 +135,10 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/widget_reset_config/{id}', name: 'widget_reset_config')]
     public function resetConfig(int $id): Response
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
-
-        if ($widget) {
-            $widget->setTitle(null);
-            $widget->setConfig(null);
-            $this->em->flush();
-        }
+        $widget = $this->getOwnedWidget($id);
+        $widget->setTitle(null);
+        $widget->setConfig(null);
+        $this->em->flush();
 
         return $this->redirectToRoute("homepage");
     }
@@ -253,29 +233,46 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/print_widget/{id}', name: 'print_widget', options: ['expose' => true])]
     public function printWidget(WidgetProvider $provider, int $id): Response
     {
-        $widget = $this->em->getRepository(Widget::class)->find($id);
+        $widget = $this->getOwnedWidget($id);
 
-        if ($widget) {
-            $widgetType = $provider->getWidgetType((string)$widget->getType());
-            $htmlContent = '';
-            if ($widgetType) {
-                $widgetType->setParams($widget);
-                $widgetContent = $widgetType->render();
-
-                $crawler = new Crawler($widgetContent);
-                $htmlContent = $crawler->filter('#widget_body_' . $widget->getId())->first()->html();
-
-                return $this->render($widgetType->getTemplateForPrint(), [
-                    'title' => $widget->getTitle() ?? $widgetType->getName(),
-                    'html' => $htmlContent,
-                    'data' => $widgetType->getDataForPrint(),
-                    'cssTags' => $widgetType->getCssTagsForPrint(),
-                    'jsTags' => $widgetType->getJsTagsForPrint(),
-                ]);
-            }
+        $widgetType = $provider->getWidgetType((string)$widget->getType());
+        if (!$widgetType) {
+            throw $this->createNotFoundException();
         }
 
-        throw $this->createNotFoundException();
+        $widgetType->setParams($widget);
+        $widgetContent = $widgetType->render();
+
+        $crawler = new Crawler($widgetContent);
+        $htmlContent = $crawler->filter('#widget_body_' . $widget->getId())->first()->html();
+
+        return $this->render($widgetType->getTemplateForPrint(), [
+            'title' => $widget->getTitle() ?? $widgetType->getName(),
+            'html' => $htmlContent,
+            'data' => $widgetType->getDataForPrint(),
+            'cssTags' => $widgetType->getCssTagsForPrint(),
+            'jsTags' => $widgetType->getJsTagsForPrint(),
+        ]);
+    }
+
+    /**
+     * Loads a widget of the current user. A widget of someone else, a default widget (no user)
+     * and an unknown id are all answered with a 404, so that ids cannot be probed.
+     */
+    protected function getOwnedWidget(int $id): Widget
+    {
+        $user = $this->getUser();
+        $userId = $user !== null && method_exists($user, 'getId') ? $user->getId() : null;
+
+        $widget = $userId === null
+            ? null
+            : $this->em->getRepository(Widget::class)->findOneBy(['id' => $id, 'userId' => $userId]);
+
+        if (!$widget instanceof Widget) {
+            throw $this->createNotFoundException(sprintf('There is no widget "%d".', $id));
+        }
+
+        return $widget;
     }
 
     protected function getUser(): ?UserInterface
