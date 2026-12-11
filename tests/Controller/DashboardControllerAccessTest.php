@@ -381,7 +381,7 @@ class DashboardControllerAccessTest extends TestCase
     private function createConfigurableWidget(): AbstractWidget
     {
         $form = Forms::createFormFactory()
-            ->createNamedBuilder(self::FORM_NAME, FormType::class, null, ['csrf_protection' => false])
+            ->createNamedBuilder(self::FORM_NAME, FormType::class)
             ->add('chart', ChoiceType::class, ['choices' => ['A' => 'a'], 'required' => false])
             ->getForm();
 

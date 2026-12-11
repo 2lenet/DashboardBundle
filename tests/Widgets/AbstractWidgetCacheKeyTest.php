@@ -13,12 +13,13 @@ class AbstractWidgetCacheKeyTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->locale = class_exists(\Locale::class) ? \Locale::getDefault() : '';
+        // symfony/polyfill-intl-icu defines Locale without being able to change it: the extension is required
+        $this->locale = extension_loaded('intl') ? \Locale::getDefault() : '';
     }
 
     protected function tearDown(): void
     {
-        if (class_exists(\Locale::class)) {
+        if (extension_loaded('intl')) {
             \Locale::setDefault($this->locale);
         }
     }
@@ -35,7 +36,7 @@ class AbstractWidgetCacheKeyTest extends TestCase
 
     public function testTheCacheKeyDiffersForTwoLanguages(): void
     {
-        if (!class_exists(\Locale::class)) {
+        if (!extension_loaded('intl')) {
             $this->markTestSkipped('The intl extension is not available.');
         }
 
