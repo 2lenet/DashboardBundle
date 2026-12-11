@@ -3,12 +3,15 @@
 namespace Lle\Tests\Controller;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Lle\DashboardBundle\Contracts\WidgetTypeInterface;
 use Lle\DashboardBundle\Controller\DashboardController;
 use Lle\DashboardBundle\Entity\Widget;
 use Lle\DashboardBundle\Repository\WidgetRepository;
 use Lle\DashboardBundle\Service\WidgetCompacterService;
 use Lle\DashboardBundle\Service\WidgetProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
@@ -17,9 +20,10 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 
 /**
- * A widget can only be read, changed or removed by the user it belongs to.
+ * A widget can only be read, changed or removed by the user it belongs to,
+ * and only when the user is granted its type.
  */
-class DashboardControllerOwnershipTest extends TestCase
+class DashboardControllerAccessTest extends TestCase
 {
     private const USER_ID = 1;
     private const FOREIGN_WIDGET_ID = 7;
@@ -34,6 +38,7 @@ class DashboardControllerOwnershipTest extends TestCase
             'render' => fn (DashboardController $c) => $c->renderWidget($this->createMock(WidgetProvider::class), self::FOREIGN_WIDGET_ID),
             'print' => fn (DashboardController $c) => $c->printWidget($this->createMock(WidgetProvider::class), self::FOREIGN_WIDGET_ID),
             'reset' => fn (DashboardController $c) => $c->resetConfig(self::FOREIGN_WIDGET_ID),
+            'config' => fn (DashboardController $c) => $c->saveConfig($this->createMock(WidgetProvider::class), new Request(), self::FOREIGN_WIDGET_ID, 'form'),
         ];
 
         foreach ($actions as $name => $action) {
@@ -86,6 +91,65 @@ class DashboardControllerOwnershipTest extends TestCase
         $this->createController($em, self::USER_ID)->updateWidgetTitle(self::OWN_WIDGET_ID, 'after');
 
         self::assertSame('after', $widget->getTitle());
+    }
+
+    public function testAWidgetTypeTheUserIsNotGrantedCannotBeAdded(): void
+    {
+        $em = $this->createEntityManager($this->createRepository(null));
+        $em->expects(self::never())->method('persist');
+        $em->expects(self::never())->method('flush');
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->createController($em, self::USER_ID)->addWidget($this->createProvider(false), 'secret_widget');
+    }
+
+    public function testAnUnknownWidgetTypeCannotBeAdded(): void
+    {
+        $em = $this->createEntityManager($this->createRepository(null));
+        $em->expects(self::never())->method('persist');
+
+        $this->expectException(NotFoundHttpException::class);
+
+        $this->createController($em, self::USER_ID)->addWidget($this->createProvider(null), 'unknown_widget');
+    }
+
+    public function testAnOwnedWidgetOfATypeTheUserIsNoLongerGrantedIsRefused(): void
+    {
+        $actions = [
+            'render' => fn (DashboardController $c, WidgetProvider $p) => $c->renderWidget($p, self::OWN_WIDGET_ID),
+            'print' => fn (DashboardController $c, WidgetProvider $p) => $c->printWidget($p, self::OWN_WIDGET_ID),
+            'config' => fn (DashboardController $c, WidgetProvider $p) => $c->saveConfig($p, new Request(), self::OWN_WIDGET_ID, 'form'),
+        ];
+
+        foreach ($actions as $name => $action) {
+            $widget = (new Widget())->setUserId(self::USER_ID)->setType('secret_widget')->setConfig(['a' => 1]);
+            $em = $this->createEntityManager($this->createRepository($widget));
+            $em->expects(self::never())->method('flush');
+
+            try {
+                $action($this->createController($em, self::USER_ID), $this->createProvider(false));
+                self::fail(sprintf('The "%s" action must refuse a widget type that is not granted.', $name));
+            } catch (AccessDeniedHttpException) {
+                $this->addToAssertionCount(1);
+            }
+
+            self::assertSame(['a' => 1], $widget->getConfig());
+        }
+    }
+
+    private function createProvider(?bool $supports): WidgetProvider
+    {
+        $widgetType = null;
+        if ($supports !== null) {
+            $widgetType = $this->createMock(WidgetTypeInterface::class);
+            $widgetType->method('supports')->willReturn($supports);
+        }
+
+        $provider = $this->createMock(WidgetProvider::class);
+        $provider->method('getWidgetType')->willReturn($widgetType);
+
+        return $provider;
     }
 
     private function createRepository(?Widget $widget): WidgetRepository

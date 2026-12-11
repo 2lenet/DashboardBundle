@@ -32,10 +32,9 @@ class DashboardController extends AbstractController
     }
 
     #[Route('/dashboard/add_widget/{type}', name: 'add_widget', options: ['expose' => true])]
-    public function addWidget(WidgetProvider $provider, mixed $type): Response
+    public function addWidget(WidgetProvider $provider, string $type): Response
     {
-        /** @var WidgetTypeInterface $widgetType */
-        $widgetType = $provider->getWidgetType($type);
+        $widgetType = $this->getGrantedWidgetType($provider, $type);
 
         /** @var UserInterface $user */
         $user = $this->getUser();
@@ -104,21 +103,20 @@ class DashboardController extends AbstractController
     {
         $widget = $this->getOwnedWidget($id);
 
-        /** @var WidgetTypeInterface $widgetType */
-        $widgetType = $provider->getWidgetType((string)$widget->getType());
-        $widgetType->setParams($widget);
+        $widgetType = $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
 
         return new Response($this->getWidgetContent($widgetType));
     }
 
     #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config')]
-    public function saveConfig(Request $request, int $id, mixed $form): Response
+    public function saveConfig(WidgetProvider $provider, Request $request, int $id, mixed $form): Response
     {
         $params = $request->request->all();
         /** @var array|null $config */
         $config = array_key_exists($form, $params) ? $params[$form] : null;
 
         $widget = $this->getOwnedWidget($id);
+        $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
         $widget->setConfig($config);
         $this->em->flush();
 
@@ -235,12 +233,7 @@ class DashboardController extends AbstractController
     {
         $widget = $this->getOwnedWidget($id);
 
-        $widgetType = $provider->getWidgetType((string)$widget->getType());
-        if (!$widgetType) {
-            throw $this->createNotFoundException();
-        }
-
-        $widgetType->setParams($widget);
+        $widgetType = $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
         $widgetContent = $widgetType->render();
 
         $crawler = new Crawler($widgetContent);
@@ -273,6 +266,32 @@ class DashboardController extends AbstractController
         }
 
         return $widget;
+    }
+
+    /**
+     * Returns the widget type, or fails when it does not exist (404) or when the current user
+     * is not granted it (403): the menu hides such widgets, but the routes must refuse them too.
+     * The widget is the stored one when there is one, because supports() may depend on its params.
+     */
+    protected function getGrantedWidgetType(
+        WidgetProvider $provider,
+        string $type,
+        ?Widget $widget = null,
+    ): WidgetTypeInterface {
+        $widgetType = $provider->getWidgetType($type);
+        if (!$widgetType) {
+            throw $this->createNotFoundException(sprintf('There is no widget type "%s".', $type));
+        }
+
+        if ($widget) {
+            $widgetType->setParams($widget);
+        }
+
+        if (!$widgetType->supports()) {
+            throw $this->createAccessDeniedException(sprintf('The widget type "%s" is not granted.', $type));
+        }
+
+        return $widgetType;
     }
 
     protected function getUser(): ?UserInterface
