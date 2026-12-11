@@ -8,7 +8,7 @@
         "build": "encore production"
     },
     "dependencies": {
-        "html2pdf.js": "^0.10.1"
+        "html2pdf.js": "^0.14.0"
     },
     "devDependencies": {
         "@babel/core": "^7.19.1",
