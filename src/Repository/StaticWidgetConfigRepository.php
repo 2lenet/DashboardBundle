@@ -24,6 +24,19 @@ class StaticWidgetConfigRepository extends ServiceEntityRepository
         ]);
     }
 
+    /**
+     * Removes everything stored for a user, to call when the user is deleted.
+     */
+    public function removeByUserIdentifier(string $userIdentifier): int
+    {
+        return (int) $this->createQueryBuilder('c')
+            ->delete()
+            ->where('c.userIdentifier = :userIdentifier')
+            ->setParameter('userIdentifier', $userIdentifier)
+            ->getQuery()
+            ->execute();
+    }
+
     public function save(StaticWidgetConfig $config): void
     {
         $this->getEntityManager()->persist($config);

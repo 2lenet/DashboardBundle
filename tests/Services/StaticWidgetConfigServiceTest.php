@@ -147,6 +147,24 @@ class StaticWidgetConfigServiceTest extends TestCase
         $this->assertFalse($configured->getForm()?->vars['valid']);
     }
 
+    public function testAWidgetCannotTurnTheCsrfProtectionOfItsFormOff(): void
+    {
+        $widget = new class extends FilterableWidget {
+            public function getConfigFormOptions(): array
+            {
+                return ['csrf_protection' => false];
+            }
+        };
+        // no token at all
+        $request = $this->createRequest(['level' => '3']);
+        $request->request->set(self::FORM_NAME, ['level' => '3']);
+
+        $configured = $this->createService()->save(self::WIDGET_KEY, $widget, $request);
+
+        $this->assertSame([], $this->storedConfigs);
+        $this->assertFalse($configured->getForm()?->vars['valid']);
+    }
+
     public function testSaveUpdatesTheExistingRow(): void
     {
         $existing = $this->store(self::USER, self::WIDGET_KEY, ['level' => '1']);

@@ -608,6 +608,11 @@ A static widget can let each user configure — typically filter — the data it
 size stay the same for everyone: only the values each user submits through the widget's config form are stored, one
 row per user and per widget key.
 
+> :warning: The values a user submits are merged over the config of the widget, so a field of the form can overwrite a
+> key of that config. Only expose display preferences (a period, a sort, a filter the user may choose), never a key
+> that limits what the user is allowed to see (a perimeter, a customer, an identifier). The form is always protected by
+> its csrf token, a widget cannot turn it off with `csrf_protection => false`.
+
 ### 1. Declare the config form in the widget
 
 ```php
@@ -732,6 +737,17 @@ public function isStaticPrintable(): bool
 {
     return false;
 }
+```
+
+# When a user is deleted
+
+The widgets and the static widget configurations are linked to the user by value only (there is no foreign key), so
+they stay in the database when the user is deleted. Remove them when you delete the user, for example in a Doctrine
+`preRemove` listener or in your delete action:
+
+```php
+$widgetRepository->deleteMyWidgets($user->getId());
+$staticWidgetConfigRepository->removeByUserIdentifier($user->getUserIdentifier());
 ```
 
 # Understand the data structure

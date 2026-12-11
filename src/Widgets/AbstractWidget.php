@@ -222,7 +222,17 @@ abstract class AbstractWidget implements WidgetTypeInterface
     public function getCacheKey(): string
     {
         /** @var non-empty-string $uniqueKey */
-        $uniqueKey = json_encode(array($this->config, $this->width, $this->height, $this->title, $this->x, $this->y));
+        // the user and the language are part of the key: the same widget does not look the same for everyone
+        $uniqueKey = json_encode([
+            $this->config,
+            $this->width,
+            $this->height,
+            $this->title,
+            $this->x,
+            $this->y,
+            $this->security->getUser()?->getUserIdentifier(),
+            class_exists(\Locale::class) ? \Locale::getDefault() : null,
+        ]);
 
         return $this->getId() . "_" . md5($uniqueKey);
     }
