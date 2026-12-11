@@ -11,6 +11,7 @@ use Lle\DashboardBundle\Widgets\AbstractWidget;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -180,6 +181,10 @@ class DashboardController extends AbstractController
             // the config is stored as it was posted, the form only says whether it is acceptable
             unset($config['_token']);
             $configForm->submit($config ?? []);
+            // the validator is what reports the fields the form does not know: do not depend on it
+            if ($configForm->getExtraData()) {
+                $configForm->addError(new FormError('This form should not contain extra fields.'));
+            }
             if (!$configForm->isValid()) {
                 return $this->createInvalidConfigResponse($request, $configForm);
             }
