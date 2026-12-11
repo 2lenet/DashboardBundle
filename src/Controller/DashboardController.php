@@ -10,9 +10,11 @@ use Lle\DashboardBundle\Service\WidgetProvider;
 use Lle\DashboardBundle\Widgets\AbstractWidget;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -29,6 +31,10 @@ class DashboardController extends AbstractController
     public const string CSRF_TOKEN_ID = 'lle_dashboard';
     public const string CSRF_HEADER = 'X-CSRF-Token';
     public const string CSRF_FIELD = '_dashboard_token';
+
+    // limits of a config without a form to validate it
+    public const int CONFIG_MAX_DEPTH = 3;
+    public const int CONFIG_MAX_SIZE = 65536;
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -125,16 +131,39 @@ class DashboardController extends AbstractController
     }
 
     #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config', methods: ['POST'])]
-    public function saveConfig(WidgetProvider $provider, Request $request, int $id, mixed $form): Response
+    public function saveConfig(WidgetProvider $provider, Request $request, int $id, string $form): Response
     {
         $this->denyUnlessValidCsrfToken($request);
 
-        $params = $request->request->all();
-        /** @var array|null $config */
-        $config = array_key_exists($form, $params) ? $params[$form] : null;
-
         $widget = $this->getOwnedWidget($id);
-        $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
+        $widgetType = $this->getGrantedWidgetType($provider, (string)$widget->getType(), $widget);
+
+        // the name of a form created by a widget always ends with the id of the widget
+        if (!str_ends_with($form, '_' . $widget->getId())) {
+            throw $this->createNotFoundException(sprintf('The form "%s" is not a form of the widget.', $form));
+        }
+
+        /** @var array<string, mixed>|null $config */
+        $config = $request->request->has($form) ? $request->request->all($form) : null;
+
+        $configForm = $widgetType instanceof AbstractWidget ? $widgetType->getConfigForm() : null;
+        if ($configForm) {
+            if ($configForm->getName() !== $form) {
+                throw $this->createNotFoundException(sprintf('The form "%s" is not the form of the widget.', $form));
+            }
+
+            // the config is stored as it was posted, the form only says whether it is acceptable
+            unset($config['_token']);
+            $configForm->submit($config ?? []);
+            if (!$configForm->isValid()) {
+                return $this->createInvalidConfigResponse($request, $configForm);
+            }
+        }
+
+        if ($config !== null && !$this->isStorableConfig($config)) {
+            throw new BadRequestHttpException('The widget config is too deep or too big.');
+        }
+
         $widget->setConfig($config);
         $this->em->flush();
 
@@ -270,6 +299,51 @@ class DashboardController extends AbstractController
             'cssTags' => $widgetType->getCssTagsForPrint(),
             'jsTags' => $widgetType->getJsTagsForPrint(),
         ]);
+    }
+
+    /**
+     * Without a form to validate it, the config is only checked for its shape: scalars in a few
+     * levels of arrays, in a reasonable size.
+     */
+    protected function isStorableConfig(mixed $value, int $depth = 0): bool
+    {
+        if ($depth === 0 && strlen((string)json_encode($value)) > self::CONFIG_MAX_SIZE) {
+            return false;
+        }
+
+        if (is_array($value)) {
+            if ($depth >= self::CONFIG_MAX_DEPTH) {
+                return false;
+            }
+
+            foreach ($value as $item) {
+                if (!$this->isStorableConfig($item, $depth + 1)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return $value === null || is_scalar($value);
+    }
+
+    protected function createInvalidConfigResponse(Request $request, FormInterface $form): Response
+    {
+        $errors = [];
+        foreach ($form->getErrors(true) as $error) {
+            $errors[] = $error->getMessage();
+        }
+
+        if ($request->isXmlHttpRequest()) {
+            return new JsonResponse(['errors' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        foreach ($errors as $error) {
+            $this->addFlash('danger', $error);
+        }
+
+        return $this->redirectToRoute("homepage");
     }
 
     protected function denyUnlessValidCsrfToken(Request $request): void

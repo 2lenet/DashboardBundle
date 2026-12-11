@@ -9,8 +9,15 @@ use Lle\DashboardBundle\Entity\Widget;
 use Lle\DashboardBundle\Repository\WidgetRepository;
 use Lle\DashboardBundle\Service\WidgetCompacterService;
 use Lle\DashboardBundle\Service\WidgetProvider;
+use Lle\DashboardBundle\Widgets\AbstractWidget;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\Forms;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -31,6 +38,7 @@ class DashboardControllerAccessTest extends TestCase
     private const USER_ID = 1;
     private const FOREIGN_WIDGET_ID = 7;
     private const OWN_WIDGET_ID = 8;
+    private const FORM_NAME = 'form_widget_8';
 
     public function testAnotherUsersWidgetIsNotFoundForEveryAction(): void
     {
@@ -192,6 +200,144 @@ class DashboardControllerAccessTest extends TestCase
         $request->headers->set(DashboardController::CSRF_HEADER, $token);
 
         return $request;
+    }
+
+    public function testAConfigThatTheWidgetFormRejectsIsNotSaved(): void
+    {
+        foreach ([['chart' => 'not_a_choice'], ['chart' => 'a', 'extra' => 'x'], ['chart' => ['a']]] as $posted) {
+            $widget = $this->createStoredWidget();
+            $em = $this->createEntityManager($this->createRepository($widget));
+            $em->expects(self::never())->method('flush');
+
+            $response = $this->createController($em, self::USER_ID)->saveConfig(
+                $this->createProviderOf($this->createConfigurableWidget()),
+                $this->xhrRequest([self::FORM_NAME => $posted]),
+                self::OWN_WIDGET_ID,
+                self::FORM_NAME,
+            );
+
+            self::assertInstanceOf(JsonResponse::class, $response);
+            self::assertSame(422, $response->getStatusCode());
+            self::assertSame(['chart' => 'old'], $widget->getConfig());
+        }
+    }
+
+    public function testAConfigThatTheWidgetFormAcceptsIsSavedAsPosted(): void
+    {
+        $widget = $this->createStoredWidget();
+        $em = $this->createEntityManager($this->createRepository($widget));
+        $em->expects(self::once())->method('flush');
+
+        $response = $this->createController($em, self::USER_ID)->saveConfig(
+            $this->createProviderOf($this->createConfigurableWidget()),
+            $this->xhrRequest([self::FORM_NAME => ['chart' => 'a', '_token' => 'stale']]),
+            self::OWN_WIDGET_ID,
+            self::FORM_NAME,
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['chart' => 'a'], $widget->getConfig());
+    }
+
+    public function testTheConfigOfAnotherFormIsNotSaved(): void
+    {
+        $em = $this->createEntityManager($this->createRepository($this->createStoredWidget()));
+        $em->expects(self::never())->method('flush');
+
+        $this->expectException(NotFoundHttpException::class);
+
+        // ends with the id of another widget
+        $this->createController($em, self::USER_ID)->saveConfig(
+            $this->createProviderOf($this->createConfigurableWidget()),
+            $this->xhrRequest(['form_widget_99' => ['chart' => 'a']]),
+            self::OWN_WIDGET_ID,
+            'form_widget_99',
+        );
+    }
+
+    public function testAWidgetWithoutFormOnlyGetsItsConfigCheckedForItsShape(): void
+    {
+        $plain = $this->createMock(WidgetTypeInterface::class);
+        $plain->method('supports')->willReturn(true);
+        $postIt = ['message' => 'hello', 'nested' => ['a' => [1, 'b']]];
+
+        $widget = $this->createStoredWidget();
+        $em = $this->createEntityManager($this->createRepository($widget));
+        $this->createController($em, self::USER_ID)->saveConfig(
+            $this->createProviderOf($plain),
+            $this->xhrRequest(['widget_form_8' => $postIt]),
+            self::OWN_WIDGET_ID,
+            'widget_form_8',
+        );
+        self::assertSame($postIt, $widget->getConfig());
+
+        $tooDeep = ['a' => ['b' => ['c' => ['d' => 1]]]];
+        $tooBig = ['message' => str_repeat('x', DashboardController::CONFIG_MAX_SIZE + 1)];
+        foreach ([$tooDeep, $tooBig] as $config) {
+            $widget = $this->createStoredWidget();
+            $em = $this->createEntityManager($this->createRepository($widget));
+
+            try {
+                $this->createController($em, self::USER_ID)->saveConfig(
+                    $this->createProviderOf($plain),
+                    $this->xhrRequest(['widget_form_8' => $config]),
+                    self::OWN_WIDGET_ID,
+                    'widget_form_8',
+                );
+                self::fail('A config that is too deep or too big must be refused.');
+            } catch (BadRequestHttpException) {
+                self::assertSame(['chart' => 'old'], $widget->getConfig());
+            }
+        }
+    }
+
+    private function createStoredWidget(): Widget
+    {
+        return (new Widget())->setId(self::OWN_WIDGET_ID)->setUserId(self::USER_ID)->setConfig(['chart' => 'old']);
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     */
+    private function xhrRequest(array $post): Request
+    {
+        $request = $this->request();
+        $request->request->replace($post);
+        $request->headers->set('X-Requested-With', 'XMLHttpRequest');
+
+        return $request;
+    }
+
+    private function createProviderOf(WidgetTypeInterface $widgetType): WidgetProvider
+    {
+        $provider = $this->createMock(WidgetProvider::class);
+        $provider->method('getWidgetType')->willReturn($widgetType);
+
+        return $provider;
+    }
+
+    private function createConfigurableWidget(): AbstractWidget
+    {
+        $form = Forms::createFormFactory()
+            ->createNamedBuilder(self::FORM_NAME, FormType::class, null, ['csrf_protection' => false])
+            ->add('chart', ChoiceType::class, ['choices' => ['A' => 'a'], 'required' => false])
+            ->getForm();
+
+        return new class ($form) extends AbstractWidget {
+            public function __construct(private FormInterface $form)
+            {
+            }
+
+            public function supports(): bool
+            {
+                return true;
+            }
+
+            public function getConfigForm(): FormInterface
+            {
+                return $this->form;
+            }
+        };
     }
 
     private function createProvider(?bool $supports): WidgetProvider

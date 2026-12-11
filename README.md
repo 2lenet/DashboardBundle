@@ -184,6 +184,30 @@ class InterventionWidgetType extends AbstractType
 
 The result of the form will overwrite the config property, in a JSON format.
 
+### Validating the config
+
+The dashboard saves what the browser posts, so the config must be validated on the server. Override
+`getConfigForm()` and return the form your widget displays (the one created by `createForm()`): the posted config is
+submitted to it and is only saved when the form is valid (otherwise the answer is a 422 with the errors).
+
+```php
+public function getConfigForm(): FormInterface
+{
+    // no csrf_protection: the save request already carries the token of the dashboard
+    return $this->createForm(InterventionWidgetType::class, null, ['csrf_protection' => false]);
+}
+
+public function render()
+{
+    return $this->twig("widget/cake_widget.html.twig", [
+        "config_form" => $this->getConfigForm()->createView(),
+    ]);
+}
+```
+
+Without `getConfigForm()`, the config is only checked for its shape: scalars in at most 3 levels of arrays, 64 KB at
+most. Never trust `getConfig()` more than that in such a widget: cast and bound what you use.
+
 To retrieve your form value in the widget : `$this->getConfig("etat");`
 
 ## Widget cache
