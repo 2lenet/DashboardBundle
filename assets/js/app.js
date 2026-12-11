@@ -119,6 +119,42 @@ onLoad(() => {
 });
 
 /**
+ * Every request that changes something is a POST carrying the csrf token of the page. The token is
+ * read from the page and never rendered in the widgets, because the html of a widget can be cached.
+ */
+function csrfToken() {
+    return document.querySelector(".grid-stack").dataset.csrfToken;
+}
+
+function post(url) {
+    return fetch(url, {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken()}
+    });
+}
+
+/**
+ * Plain html forms: the widget ones get the token when submitted, the others ask for a confirmation.
+ */
+document.addEventListener("submit", (event) => {
+    const form = event.target;
+
+    if (form.matches("form[data-lle-dashboard-confirm]") && !window.confirm(form.dataset.lleDashboardConfirm)) {
+        event.preventDefault();
+
+        return;
+    }
+
+    if (form.matches("form[data-lle-dashboard-form]") && !form.querySelector("input[name=_dashboard_token]")) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "_dashboard_token";
+        input.value = csrfToken();
+        form.appendChild(input);
+    }
+});
+
+/**
  * initialize DOM widget element
  */
 function createWidgetElement(html) {
@@ -160,7 +196,7 @@ function initializeAddWidget(grid) {
             let type = e.target.dataset.type;
             let url = Routing.generate("add_widget", {type: type});
 
-            fetch(url)
+            post(url)
                 .then((response) => {
                     response.text().then((html) => {
                         let widget = createWidgetElement(html);
@@ -198,7 +234,7 @@ function initializeButtons(widget) {
         .addEventListener("click", () => {
             toggleSpin();
             let url = Routing.generate("remove_widget", {id: widget.id});
-            fetch(url)
+            post(url)
                 .then(() => {
                     location.reload();
                 });
@@ -281,7 +317,7 @@ function updateWidget(widget) {
         height: widget.getAttribute('gs-h'),
     });
 
-    fetch(url);
+    post(url);
 }
 
 function saveTitleInput(grid, input) {
@@ -293,7 +329,7 @@ function saveTitleInput(grid, input) {
         title: input.value
     });
 
-    fetch(url)
+    post(url)
         .catch(() => {
             input.value = "#ERROR";
         })

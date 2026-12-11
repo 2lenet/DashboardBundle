@@ -22,6 +22,8 @@
                 const xhr = new XMLHttpRequest();
                 xhr.open('POST', "{{ path('widget_save_config', { 'id': widget.id, 'form': form_id }) }}", true);
                 xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                // the token is read from the page, not rendered here: the widget html can be cached
+                xhr.setRequestHeader('X-CSRF-Token', document.querySelector('.grid-stack').dataset.csrfToken);
                 xhr.send(new FormData(postit_{{ widget.id }}));
             });
         }

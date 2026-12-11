@@ -22,6 +22,14 @@ use Symfony\Contracts\Cache\ItemInterface;
 
 class DashboardController extends AbstractController
 {
+    /**
+     * Id of the token protecting every action that changes something. The javascript sends it in
+     * the X-CSRF-Token header, a plain html form in the _dashboard_token field.
+     */
+    public const string CSRF_TOKEN_ID = 'lle_dashboard';
+    public const string CSRF_HEADER = 'X-CSRF-Token';
+    public const string CSRF_FIELD = '_dashboard_token';
+
     public function __construct(
         private EntityManagerInterface $em,
         private TokenStorageInterface $tokenStorage,
@@ -31,9 +39,11 @@ class DashboardController extends AbstractController
     ) {
     }
 
-    #[Route('/dashboard/add_widget/{type}', name: 'add_widget', options: ['expose' => true])]
-    public function addWidget(WidgetProvider $provider, string $type): Response
+    #[Route('/dashboard/add_widget/{type}', name: 'add_widget', options: ['expose' => true], methods: ['POST'])]
+    public function addWidget(Request $request, WidgetProvider $provider, string $type): Response
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $widgetType = $this->getGrantedWidgetType($provider, $type);
 
         /** @var UserInterface $user */
@@ -56,9 +66,11 @@ class DashboardController extends AbstractController
         return $this->forward(self::class . '::renderWidget', ['id' => $widget->getId()]);
     }
 
-    #[Route('/dashboard/remove_widget/{id}', name: 'remove_widget', options: ['expose' => true])]
-    public function removeWidget(int $id): JsonResponse
+    #[Route('/dashboard/remove_widget/{id}', name: 'remove_widget', options: ['expose' => true], methods: ['POST'])]
+    public function removeWidget(Request $request, int $id): JsonResponse
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $widget = $this->getOwnedWidget($id);
         $this->em->remove($widget);
 
@@ -73,9 +85,11 @@ class DashboardController extends AbstractController
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', options: ['expose' => true])]
-    public function updateWidget(int $id, ?int $x, ?int $y, ?int $width, ?int $height): JsonResponse
+    #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', options: ['expose' => true], methods: ['POST'])]
+    public function updateWidget(Request $request, int $id, ?int $x, ?int $y, ?int $width, ?int $height): JsonResponse
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $widget = $this->getOwnedWidget($id);
         $widget
             ->setX($x)
@@ -88,9 +102,11 @@ class DashboardController extends AbstractController
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/update_title/{id}/{title}', name: 'update_title', options: ['expose' => true])]
-    public function updateWidgetTitle(int $id, ?string $title): JsonResponse
+    #[Route('/dashboard/update_title/{id}/{title}', name: 'update_title', options: ['expose' => true], methods: ['POST'])]
+    public function updateWidgetTitle(Request $request, int $id, ?string $title): JsonResponse
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $widget = $this->getOwnedWidget($id);
         $widget->setTitle($title);
         $this->em->flush();
@@ -108,9 +124,11 @@ class DashboardController extends AbstractController
         return new Response($this->getWidgetContent($widgetType));
     }
 
-    #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config')]
+    #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config', methods: ['POST'])]
     public function saveConfig(WidgetProvider $provider, Request $request, int $id, mixed $form): Response
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $params = $request->request->all();
         /** @var array|null $config */
         $config = array_key_exists($form, $params) ? $params[$form] : null;
@@ -130,9 +148,11 @@ class DashboardController extends AbstractController
     /**
      * Reset config and title of widget.
      */
-    #[Route('/dashboard/widget_reset_config/{id}', name: 'widget_reset_config')]
-    public function resetConfig(int $id): Response
+    #[Route('/dashboard/widget_reset_config/{id}', name: 'widget_reset_config', methods: ['POST'])]
+    public function resetConfig(Request $request, int $id): Response
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $widget = $this->getOwnedWidget($id);
         $widget->setTitle(null);
         $widget->setConfig(null);
@@ -144,9 +164,11 @@ class DashboardController extends AbstractController
     /**
      * Delete current user's widgets.
      */
-    #[Route('/dashboard/delete_my_widgets', name: 'delete_my_widgets')]
-    public function deleteMyWidgets(): Response
+    #[Route('/dashboard/delete_my_widgets', name: 'delete_my_widgets', methods: ['POST'])]
+    public function deleteMyWidgets(Request $request): Response
     {
+        $this->denyUnlessValidCsrfToken($request);
+
         $user = $this->getUser();
 
         if ($user && method_exists($user, 'getId')) {
@@ -196,10 +218,11 @@ class DashboardController extends AbstractController
     /**
      * Sets the current user's dashboard as default dashboard
      */
-    #[Route('/dashboard/admin/default')]
-    public function setMyDashboardAsDefault(): Response
+    #[Route('/dashboard/admin/default', methods: ['POST'])]
+    public function setMyDashboardAsDefault(Request $request): Response
     {
         $this->denyAccessUnlessGranted("ROLE_SUPER_ADMIN");
+        $this->denyUnlessValidCsrfToken($request);
 
         $user = $this->getUser();
 
@@ -216,10 +239,11 @@ class DashboardController extends AbstractController
     /**
      * Delete all dashboards (not the default one)
      */
-    #[Route('/dashboard/admin/reset-all')]
-    public function deleteAllUserDashboards(): Response
+    #[Route('/dashboard/admin/reset-all', methods: ['POST'])]
+    public function deleteAllUserDashboards(Request $request): Response
     {
         $this->denyAccessUnlessGranted("ROLE_SUPER_ADMIN");
+        $this->denyUnlessValidCsrfToken($request);
 
         $repo = $this->em->getRepository(Widget::class);
 
@@ -246,6 +270,15 @@ class DashboardController extends AbstractController
             'cssTags' => $widgetType->getCssTagsForPrint(),
             'jsTags' => $widgetType->getJsTagsForPrint(),
         ]);
+    }
+
+    protected function denyUnlessValidCsrfToken(Request $request): void
+    {
+        $token = $request->headers->get(self::CSRF_HEADER) ?? $request->request->get(self::CSRF_FIELD);
+
+        if (!is_string($token) || !$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $token)) {
+            throw $this->createAccessDeniedException('Invalid CSRF token.');
+        }
     }
 
     /**

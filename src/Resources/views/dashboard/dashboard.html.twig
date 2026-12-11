@@ -38,9 +38,12 @@
                                 </a>
                             {% endif %}
                         {% endfor %}
-                        <a class="dropdown-item" href="{{ path('delete_my_widgets') }}">
-                            {{ 'reset_widgets'|trans(domain='LleDashboardBundle') }}
-                        </a>
+                        <form method="post" action="{{ path('delete_my_widgets') }}" data-lle-dashboard-confirm="{{ 'reset_widgets.confirm'|trans(domain='LleDashboardBundle') }}">
+                            <input type="hidden" name="_dashboard_token" value="{{ csrf_token('lle_dashboard') }}">
+                            <button type="submit" class="dropdown-item">
+                                {{ 'reset_widgets'|trans(domain='LleDashboardBundle') }}
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -53,12 +56,18 @@
                         </button>
 
                         <div class="dropdown-menu" aria-labelledby="dashboardDropdownAdmin">
-                            <a class="dropdown-item" href="{{ path('lle_dashboard_dashboard_setmydashboardasdefault') }}">
-                                {{ 'dashboard.administration.set_as_default'|trans(domain='LleDashboardBundle') }}
-                            </a>
-                            <a class="dropdown-item" href="{{ path('lle_dashboard_dashboard_deletealluserdashboards') }}">
-                                {{ 'dashboard.administration.delete_all'|trans(domain='LleDashboardBundle') }}
-                            </a>
+                            <form method="post" action="{{ path('lle_dashboard_dashboard_setmydashboardasdefault') }}" data-lle-dashboard-confirm="{{ 'dashboard.administration.set_as_default.confirm'|trans(domain='LleDashboardBundle') }}">
+                                <input type="hidden" name="_dashboard_token" value="{{ csrf_token('lle_dashboard') }}">
+                                <button type="submit" class="dropdown-item">
+                                    {{ 'dashboard.administration.set_as_default'|trans(domain='LleDashboardBundle') }}
+                                </button>
+                            </form>
+                            <form method="post" action="{{ path('lle_dashboard_dashboard_deletealluserdashboards') }}" data-lle-dashboard-confirm="{{ 'dashboard.administration.delete_all.confirm'|trans(domain='LleDashboardBundle') }}">
+                                <input type="hidden" name="_dashboard_token" value="{{ csrf_token('lle_dashboard') }}">
+                                <button type="submit" class="dropdown-item">
+                                    {{ 'dashboard.administration.delete_all'|trans(domain='LleDashboardBundle') }}
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -66,7 +75,7 @@
         </div>
     </div>
 
-    <div class="grid-stack" data-gs-animate="yes" data-widgets="{{ widgets_data|json_encode|e('html_attr') }}"></div>
+    <div class="grid-stack" data-gs-animate="yes" data-csrf-token="{{ csrf_token('lle_dashboard') }}" data-widgets="{{ widgets_data|json_encode|e('html_attr') }}"></div>
 
     <div style="height: 300px"></div>
 {% endblock %}
