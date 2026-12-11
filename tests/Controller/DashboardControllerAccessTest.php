@@ -26,6 +26,7 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 
@@ -45,7 +46,7 @@ class DashboardControllerAccessTest extends TestCase
         $actions = [
             'remove' => fn (DashboardController $c) => $c->removeWidget($this->request(), self::FOREIGN_WIDGET_ID),
             'update' => fn (DashboardController $c) => $c->updateWidget($this->request(), self::FOREIGN_WIDGET_ID, 1, 1, 1, 1),
-            'title' => fn (DashboardController $c) => $c->updateWidgetTitle($this->request(), self::FOREIGN_WIDGET_ID, 'hacked'),
+            'title' => fn (DashboardController $c) => $c->updateWidgetTitle($this->titleRequest('hacked'), self::FOREIGN_WIDGET_ID),
             'render' => fn (DashboardController $c) => $c->renderWidget($this->createMock(WidgetProvider::class), self::FOREIGN_WIDGET_ID),
             'print' => fn (DashboardController $c) => $c->printWidget($this->createMock(WidgetProvider::class), self::FOREIGN_WIDGET_ID),
             'reset' => fn (DashboardController $c) => $c->resetConfig($this->request(), self::FOREIGN_WIDGET_ID),
@@ -77,7 +78,7 @@ class DashboardControllerAccessTest extends TestCase
         $this->expectException(NotFoundHttpException::class);
 
         $this->createController($this->createEntityManager($repository), self::USER_ID)
-            ->updateWidgetTitle($this->request(), self::FOREIGN_WIDGET_ID, 'hacked');
+            ->updateWidgetTitle($this->titleRequest('hacked'), self::FOREIGN_WIDGET_ID);
     }
 
     public function testADefaultWidgetIsNotReachableByAUserWithoutId(): void
@@ -88,7 +89,7 @@ class DashboardControllerAccessTest extends TestCase
         $this->expectException(NotFoundHttpException::class);
 
         $this->createController($this->createEntityManager($repository), null)
-            ->updateWidgetTitle($this->request(), self::FOREIGN_WIDGET_ID, 'hacked');
+            ->updateWidgetTitle($this->titleRequest('hacked'), self::FOREIGN_WIDGET_ID);
     }
 
     public function testTheOwnerCanChangeHisWidget(): void
@@ -99,7 +100,7 @@ class DashboardControllerAccessTest extends TestCase
         $em = $this->createEntityManager($repository);
         $em->expects(self::once())->method('flush');
 
-        $this->createController($em, self::USER_ID)->updateWidgetTitle($this->request(), self::OWN_WIDGET_ID, 'after');
+        $this->createController($em, self::USER_ID)->updateWidgetTitle($this->titleRequest('after'), self::OWN_WIDGET_ID);
 
         self::assertSame('after', $widget->getTitle());
     }
@@ -156,7 +157,7 @@ class DashboardControllerAccessTest extends TestCase
             'add' => fn (DashboardController $c, Request $r) => $c->addWidget($r, $provider, 'a_widget'),
             'remove' => fn (DashboardController $c, Request $r) => $c->removeWidget($r, self::OWN_WIDGET_ID),
             'update' => fn (DashboardController $c, Request $r) => $c->updateWidget($r, self::OWN_WIDGET_ID, 1, 1, 1, 1),
-            'title' => fn (DashboardController $c, Request $r) => $c->updateWidgetTitle($r, self::OWN_WIDGET_ID, 'title'),
+            'title' => fn (DashboardController $c, Request $r) => $c->updateWidgetTitle($r, self::OWN_WIDGET_ID),
             'config' => fn (DashboardController $c, Request $r) => $c->saveConfig($provider, $r, self::OWN_WIDGET_ID, 'form'),
             'reset' => fn (DashboardController $c, Request $r) => $c->resetConfig($r, self::OWN_WIDGET_ID),
             'delete' => fn (DashboardController $c, Request $r) => $c->deleteMyWidgets($r),
@@ -187,11 +188,19 @@ class DashboardControllerAccessTest extends TestCase
         $repository = $this->createRepository($widget);
         $em = $this->createEntityManager($repository);
 
-        $request = new Request([], [DashboardController::CSRF_FIELD => 'valid']);
+        $request = new Request([], [DashboardController::CSRF_FIELD => 'valid', 'title' => 'after']);
 
-        $this->createController($em, self::USER_ID)->updateWidgetTitle($request, self::OWN_WIDGET_ID, 'after');
+        $this->createController($em, self::USER_ID)->updateWidgetTitle($request, self::OWN_WIDGET_ID);
 
         self::assertSame('after', $widget->getTitle());
+    }
+
+    private function titleRequest(string $title): Request
+    {
+        $request = $this->request();
+        $request->request->set('title', $title);
+
+        return $request;
     }
 
     private function request(string $token = 'valid'): Request
@@ -289,6 +298,59 @@ class DashboardControllerAccessTest extends TestCase
                 self::assertSame(['chart' => 'old'], $widget->getConfig());
             }
         }
+    }
+
+    public function testTheDashboardRoutesRequireAnAuthenticatedUser(): void
+    {
+        $attributes = (new \ReflectionClass(DashboardController::class))->getAttributes(IsGranted::class);
+
+        self::assertCount(1, $attributes);
+        self::assertSame('IS_AUTHENTICATED', $attributes[0]->newInstance()->attribute);
+    }
+
+    public function testAWidgetOutsideOfTheGridIsRefused(): void
+    {
+        $outside = [[12, 0, 4, 4], [-1, 0, 4, 4], [0, -1, 4, 4], [0, 0, 0, 4], [0, 0, 13, 4], [0, 0, 4, 0], [0, 0, 4, 10001], [0, 20000, 4, 4]];
+
+        foreach ($outside as [$x, $y, $width, $height]) {
+            $em = $this->createEntityManager($this->createRepository($this->createStoredWidget()));
+            $em->expects(self::never())->method('flush');
+
+            try {
+                $this->createController($em, self::USER_ID)
+                    ->updateWidget($this->request(), self::OWN_WIDGET_ID, $x, $y, $width, $height);
+                self::fail(sprintf('The position %d,%d and the size %dx%d must be refused.', $x, $y, $width, $height));
+            } catch (BadRequestHttpException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testAWidgetInsideOfTheGridIsMoved(): void
+    {
+        $widget = $this->createStoredWidget();
+        $em = $this->createEntityManager($this->createRepository($widget));
+        $em->expects(self::once())->method('flush');
+
+        $this->createController($em, self::USER_ID)->updateWidget($this->request(), self::OWN_WIDGET_ID, 11, 0, 1, 12);
+
+        self::assertSame([11, 0, 1, 12], [$widget->getX(), $widget->getY(), $widget->getWidth(), $widget->getHeight()]);
+    }
+
+    public function testTheTitleIsTrimmedBoundedAndCanBeEmptied(): void
+    {
+        $widget = $this->createStoredWidget()->setTitle('before');
+        $em = $this->createEntityManager($this->createRepository($widget));
+        $controller = $this->createController($em, self::USER_ID);
+
+        $controller->updateWidgetTitle($this->titleRequest('  after  '), self::OWN_WIDGET_ID);
+        self::assertSame('after', $widget->getTitle());
+
+        $controller->updateWidgetTitle($this->titleRequest('   '), self::OWN_WIDGET_ID);
+        self::assertNull($widget->getTitle());
+
+        $this->expectException(BadRequestHttpException::class);
+        $controller->updateWidgetTitle($this->titleRequest(str_repeat('x', DashboardController::TITLE_MAX_LENGTH + 1)), self::OWN_WIDGET_ID);
     }
 
     private function createStoredWidget(): Widget

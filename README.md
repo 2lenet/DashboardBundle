@@ -26,6 +26,24 @@ dashboard_widgets:
     resource: "@LleDashboardBundle/Resources/config/routes.yaml"
 ```
 
+The dashboard routes require an authenticated user (`IS_AUTHENTICATED`) on their own, but keep them behind your
+firewall too, so that anonymous visitors are sent to your login page:
+
+```yaml
+# config/packages/security.yaml
+access_control:
+    - { path: ^/dashboard, roles: ROLE_USER }
+```
+
+The role allowed to set its dashboard as the default one, and to reset all the dashboards, is `ROLE_SUPER_ADMIN`.
+To use another one:
+
+```yaml
+# config/packages/lle_dashboard.yaml
+lle_dashboard:
+    admin_role: ROLE_ADMIN
+```
+
 You will also need to update your database to have the widgets table.
 ```
 php bin/console make:migration

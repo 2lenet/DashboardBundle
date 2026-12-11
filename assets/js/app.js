@@ -126,12 +126,32 @@ function csrfToken() {
     return document.querySelector(".grid-stack").dataset.csrfToken;
 }
 
-function post(url) {
+function post(url, body = undefined) {
     return fetch(url, {
         method: "POST",
-        headers: {"X-CSRF-Token": csrfToken()}
+        headers: {"X-CSRF-Token": csrfToken()},
+        body
     });
 }
+
+/**
+ * The post-it saves what is typed, once the user stops typing for a moment.
+ */
+const POST_IT_DELAY = 500;
+const postItTimers = new Map();
+
+document.addEventListener("input", (event) => {
+    const form = event.target.closest("form.dashboard-widget-post-it");
+    if (!form) {
+        return;
+    }
+
+    clearTimeout(postItTimers.get(form));
+    postItTimers.set(form, setTimeout(() => {
+        postItTimers.delete(form);
+        post(form.dataset.saveUrl, new FormData(form));
+    }, POST_IT_DELAY));
+});
 
 /**
  * Plain html forms: the widget ones get the token when submitted, the others ask for a confirmation.
@@ -219,11 +239,12 @@ function initializeChangeHandler(grid) {
         }
     });
 
-    grid.on('resize', function (event, widget) {
+    // only once the widget is released: not on every move of the mouse
+    grid.on('resizestop', function (event, widget) {
         updateWidget(widget);
     });
 
-    grid.on('drag', function (event, widget) {
+    grid.on('dragstop', function (event, widget) {
         updateWidget(widget);
     });
 }
@@ -325,11 +346,10 @@ function saveTitleInput(grid, input) {
     toggleSpin();
 
     let url = Routing.generate("update_title", {
-        id: input.dataset.widgetid,
-        title: input.value
+        id: input.dataset.widgetid
     });
 
-    post(url)
+    post(url, new URLSearchParams({title: input.value}))
         .catch(() => {
             input.value = "#ERROR";
         })

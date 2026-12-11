@@ -9,6 +9,7 @@ use Lle\DashboardBundle\Service\WidgetCompacterService;
 use Lle\DashboardBundle\Service\WidgetProvider;
 use Lle\DashboardBundle\Widgets\AbstractWidget;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -19,9 +20,11 @@ use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
+#[IsGranted('IS_AUTHENTICATED')]
 class DashboardController extends AbstractController
 {
     /**
@@ -36,12 +39,19 @@ class DashboardController extends AbstractController
     public const int CONFIG_MAX_DEPTH = 3;
     public const int CONFIG_MAX_SIZE = 65536;
 
+    // limits of the position and the size of a widget (the grid has 12 columns), and of a title
+    public const int LAYOUT_MAX_COLUMNS = 12;
+    public const int LAYOUT_MAX_ROWS = 10000;
+    public const int TITLE_MAX_LENGTH = 255;
+
     public function __construct(
         private EntityManagerInterface $em,
         private TokenStorageInterface $tokenStorage,
         private WidgetCompacterService $widgetCompacter,
         protected CacheInterface $cache,
-        protected KernelInterface $kernel
+        protected KernelInterface $kernel,
+        #[Autowire(param: 'lle_dashboard.admin_role')]
+        protected string $adminRole = 'ROLE_SUPER_ADMIN',
     ) {
     }
 
@@ -96,6 +106,15 @@ class DashboardController extends AbstractController
     {
         $this->denyUnlessValidCsrfToken($request);
 
+        if (
+            $x === null || $x < 0 || $x >= self::LAYOUT_MAX_COLUMNS
+            || $y === null || $y < 0 || $y > self::LAYOUT_MAX_ROWS
+            || $width === null || $width < 1 || $width > self::LAYOUT_MAX_COLUMNS
+            || $height === null || $height < 1 || $height > self::LAYOUT_MAX_ROWS
+        ) {
+            throw new BadRequestHttpException('The position or the size of the widget is out of the grid.');
+        }
+
         $widget = $this->getOwnedWidget($id);
         $widget
             ->setX($x)
@@ -108,13 +127,19 @@ class DashboardController extends AbstractController
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/update_title/{id}/{title}', name: 'update_title', options: ['expose' => true], methods: ['POST'])]
-    public function updateWidgetTitle(Request $request, int $id, ?string $title): JsonResponse
+    #[Route('/dashboard/update_title/{id}', name: 'update_title', options: ['expose' => true], methods: ['POST'])]
+    public function updateWidgetTitle(Request $request, int $id): JsonResponse
     {
         $this->denyUnlessValidCsrfToken($request);
 
+        // an empty title gives back the default one
+        $title = trim($request->request->getString('title'));
+        if (mb_strlen($title) > self::TITLE_MAX_LENGTH) {
+            throw new BadRequestHttpException('The title is too long.');
+        }
+
         $widget = $this->getOwnedWidget($id);
-        $widget->setTitle($title);
+        $widget->setTitle($title !== '' ? $title : null);
         $this->em->flush();
 
         return new JsonResponse(true);
@@ -241,6 +266,7 @@ class DashboardController extends AbstractController
             "widgets_data" => $widgetsView,
             "widgets" => $widgets,
             "widget_types" => $widgetTypes,
+            "is_admin" => $this->isGranted($this->adminRole),
         ));
     }
 
@@ -250,7 +276,7 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/admin/default', methods: ['POST'])]
     public function setMyDashboardAsDefault(Request $request): Response
     {
-        $this->denyAccessUnlessGranted("ROLE_SUPER_ADMIN");
+        $this->denyAccessUnlessGranted($this->adminRole);
         $this->denyUnlessValidCsrfToken($request);
 
         $user = $this->getUser();
@@ -258,8 +284,11 @@ class DashboardController extends AbstractController
         if ($user && method_exists($user, 'getId')) {
             $repo = $this->em->getRepository(Widget::class);
 
-            $repo->deleteDefaultDashboard()->getQuery()->execute();
-            $repo->setDashboardAsDefault($user->getId())->getQuery()->execute();
+            // all or nothing: a failure between the two queries would leave no default dashboard
+            $this->em->wrapInTransaction(static function () use ($repo, $user): void {
+                $repo->deleteDefaultDashboard()->getQuery()->execute();
+                $repo->setDashboardAsDefault($user->getId())->getQuery()->execute();
+            });
         }
 
         return $this->redirectToRoute("homepage");
@@ -271,7 +300,7 @@ class DashboardController extends AbstractController
     #[Route('/dashboard/admin/reset-all', methods: ['POST'])]
     public function deleteAllUserDashboards(Request $request): Response
     {
-        $this->denyAccessUnlessGranted("ROLE_SUPER_ADMIN");
+        $this->denyAccessUnlessGranted($this->adminRole);
         $this->denyUnlessValidCsrfToken($request);
 
         $repo = $this->em->getRepository(Widget::class);

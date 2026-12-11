@@ -48,7 +48,7 @@
                 </div>
             </div>
 
-            {% if is_granted('ROLE_SUPER_ADMIN') %}
+            {% if is_admin ?? is_granted('ROLE_SUPER_ADMIN') %}
                 <div class="col-sm-auto">
                     <div class="dropdown">
                         <button id="dashboardDropdownAdmin" class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
