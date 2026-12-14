@@ -8,6 +8,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormTypeInterface;
+use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 use Symfony\Contracts\Service\Attribute\Required;
 use Twig\Environment;
 
@@ -255,9 +256,18 @@ abstract class AbstractWidget implements WidgetTypeInterface
 
         // no csrf token in the form by default: the html of a widget can be cached, and the requests
         // are protected by the token of the dashboard
-        $options += ['csrf_protection' => false];
+        $name = "form_widget_" . $this->getId();
 
-        return $this->formFactory->createNamed("form_widget_" . $this->getId(), $type, $data, $options);
+        try {
+            return $this->formFactory->createNamed($name, $type, $data, $options + ['csrf_protection' => false]);
+        } catch (UndefinedOptionsException $e) {
+            // the form csrf extension is not loaded (csrf disabled in the application, or no security-csrf)
+            if (isset($options['csrf_protection']) || !str_contains($e->getMessage(), '"csrf_protection"')) {
+                throw $e;
+            }
+
+            return $this->formFactory->createNamed($name, $type, $data, $options);
+        }
     }
 
     public function twig(string $template, array $context = []): string

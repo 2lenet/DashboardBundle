@@ -141,7 +141,13 @@ grep -rn "csrf_protection" src/Widgets/ src/Form/
 The values of the form are merged over the config of the widget: only expose display preferences, never a key that limits
 what a user is allowed to see (a perimeter, a customer, an identifier).
 
-### 8. Rebuild the assets and update your own widgets' cache keys
+### 8. Forms created with `createForm()` and submitted elsewhere
+
+`AbstractWidget::createForm()` now disables the CSRF protection of the form by default, since the html of a widget can be
+cached. If a form created with `createForm()` is submitted anywhere but `widget_save_config` (for example to your own
+controller, with `handleRequest()`), pass `'csrf_protection' => true` again, and do not cache that widget.
+
+### 9. Rebuild the assets and update your own widgets' cache keys
 
 - Run `php bin/console assets:install`. The bundles are rebuilt with html2pdf.js 0.14 (jsPDF 4, DOMPurify 3): the PDF export
   of a widget (`lle-dashboard-widget-export`) is worth a look, `app.js` is larger (1.2 MB) and the chunks `820.js` and `856.js` are gone.

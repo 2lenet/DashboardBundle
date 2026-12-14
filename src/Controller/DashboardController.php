@@ -103,16 +103,15 @@ class DashboardController extends AbstractController
     }
 
     #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', requirements: ['id' => '\d+', 'x' => '\d+', 'y' => '\d+', 'width' => '\d+', 'height' => '\d+'], options: ['expose' => true], methods: ['POST'])]
-    public function updateWidget(Request $request, int $id, ?int $x, ?int $y, ?int $width, ?int $height): JsonResponse
+    public function updateWidget(Request $request, int $id, int $x, int $y, int $width, int $height): JsonResponse
     {
         $this->denyUnlessValidCsrfToken($request);
 
         if (
-            $x === null || $x < 0 || $x >= self::LAYOUT_MAX_COLUMNS
-            || $width === null || $x + $width > self::LAYOUT_MAX_COLUMNS
-            || $y === null || $y < 0 || $y > self::LAYOUT_MAX_ROWS
-            || $width === null || $width < 1 || $width > self::LAYOUT_MAX_COLUMNS
-            || $height === null || $height < 1 || $height > self::LAYOUT_MAX_ROWS
+            $x < 0 || $x >= self::LAYOUT_MAX_COLUMNS
+            || $width < 1 || $x + $width > self::LAYOUT_MAX_COLUMNS
+            || $y < 0 || $y > self::LAYOUT_MAX_ROWS
+            || $height < 1 || $height > self::LAYOUT_MAX_ROWS
         ) {
             throw new BadRequestHttpException('The position or the size of the widget is out of the grid.');
         }
