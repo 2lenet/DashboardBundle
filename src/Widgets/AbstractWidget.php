@@ -7,8 +7,8 @@ use Lle\DashboardBundle\Entity\Widget;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormRegistryInterface;
 use Symfony\Component\Form\FormTypeInterface;
-use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 use Symfony\Contracts\Service\Attribute\Required;
 use Twig\Environment;
 
@@ -39,6 +39,7 @@ abstract class AbstractWidget implements WidgetTypeInterface
     protected Environment $twig;
 
     protected FormFactoryInterface $formFactory;
+    protected ?FormRegistryInterface $formRegistry = null;
 
     public function getId(): ?int
     {
@@ -256,18 +257,19 @@ abstract class AbstractWidget implements WidgetTypeInterface
 
         // no csrf token in the form by default: the html of a widget can be cached, and the requests
         // are protected by the token of the dashboard
-        $name = "form_widget_" . $this->getId();
-
-        try {
-            return $this->formFactory->createNamed($name, $type, $data, $options + ['csrf_protection' => false]);
-        } catch (UndefinedOptionsException $e) {
-            // the form csrf extension is not loaded (csrf disabled in the application, or no security-csrf)
-            if (isset($options['csrf_protection']) || !str_contains($e->getMessage(), '"csrf_protection"')) {
-                throw $e;
-            }
-
-            return $this->formFactory->createNamed($name, $type, $data, $options);
+        // the option only exists with the csrf extension of the form component (csrf disabled in the
+        // application, or no security-csrf: it does not)
+        if (!isset($options['csrf_protection']) && $this->isCsrfProtectionDefined($type)) {
+            $options['csrf_protection'] = false;
         }
+
+        return $this->formFactory->createNamed("form_widget_" . $this->getId(), $type, $data, $options);
+    }
+
+    private function isCsrfProtectionDefined(string $type): bool
+    {
+        /** @var class-string<FormTypeInterface<mixed>> $type */
+        return $this->formRegistry?->getType($type)->getOptionsResolver()->isDefined('csrf_protection') ?? true;
     }
 
     public function twig(string $template, array $context = []): string
@@ -296,6 +298,14 @@ abstract class AbstractWidget implements WidgetTypeInterface
     public function setTwig(Environment $twig): self
     {
         $this->twig = $twig;
+
+        return $this;
+    }
+
+    #[Required]
+    public function setFormRegistry(FormRegistryInterface $formRegistry): self
+    {
+        $this->formRegistry = $formRegistry;
 
         return $this;
     }
