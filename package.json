@@ -11,7 +11,7 @@
         "html2pdf.js": "^0.14.0"
     },
     "devDependencies": {
-        "@babel/core": "^7.19.1",
+        "@babel/core": "^8.1.5",
         "@babel/preset-env": "^7.19.1",
         "@fortawesome/fontawesome-free": "^5.8.1",
         "@symfony/webpack-encore": "^4.0.0",
