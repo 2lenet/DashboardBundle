@@ -7,6 +7,7 @@ use Lle\DashboardBundle\Entity\Widget;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormRegistryInterface;
 use Symfony\Component\Form\FormTypeInterface;
 use Symfony\Contracts\Service\Attribute\Required;
 use Twig\Environment;
@@ -38,6 +39,7 @@ abstract class AbstractWidget implements WidgetTypeInterface
     protected Environment $twig;
 
     protected FormFactoryInterface $formFactory;
+    protected ?FormRegistryInterface $formRegistry = null;
 
     public function getId(): ?int
     {
@@ -169,6 +171,15 @@ abstract class AbstractWidget implements WidgetTypeInterface
         return $this->getName() . "(" . $this->getType() . ")";
     }
 
+    /**
+     * The form that configures the widget, if it has one: when it returns a form, the config posted
+     * by the dashboard is submitted to it and only saved when it is valid.
+     *
+     * The form must be the one displayed in the widget (same name: createForm() names it after the
+     * widget id) and be created with createForm(), which disables the csrf protection of the form: the request is
+     * already protected by the token of the dashboard (and the html of a widget can be cached). A widget that returns null has its config checked for its
+     * shape only (scalars, 3 levels of arrays, 64 KB).
+     */
     public function getConfigForm(): ?FormInterface
     {
         return null;
@@ -213,7 +224,17 @@ abstract class AbstractWidget implements WidgetTypeInterface
     public function getCacheKey(): string
     {
         /** @var non-empty-string $uniqueKey */
-        $uniqueKey = json_encode(array($this->config, $this->width, $this->height, $this->title, $this->x, $this->y));
+        // the user and the language are part of the key: the same widget does not look the same for everyone
+        $uniqueKey = json_encode([
+            $this->config,
+            $this->width,
+            $this->height,
+            $this->title,
+            $this->x,
+            $this->y,
+            $this->security->getUser()?->getUserIdentifier(),
+            class_exists(\Locale::class) ? \Locale::getDefault() : null,
+        ]);
 
         return $this->getId() . "_" . md5($uniqueKey);
     }
@@ -234,7 +255,21 @@ abstract class AbstractWidget implements WidgetTypeInterface
         // say thank you to PHPStan
         /** @var class-string<FormTypeInterface<mixed>> $type */
 
+        // no csrf token in the form by default: the html of a widget can be cached, and the requests
+        // are protected by the token of the dashboard
+        // the option only exists with the csrf extension of the form component (csrf disabled in the
+        // application, or no security-csrf: it does not)
+        if (!isset($options['csrf_protection']) && $this->isCsrfProtectionDefined($type)) {
+            $options['csrf_protection'] = false;
+        }
+
         return $this->formFactory->createNamed("form_widget_" . $this->getId(), $type, $data, $options);
+    }
+
+    private function isCsrfProtectionDefined(string $type): bool
+    {
+        /** @var class-string<FormTypeInterface<mixed>> $type */
+        return $this->formRegistry?->getType($type)->getOptionsResolver()->isDefined('csrf_protection') ?? true;
     }
 
     public function twig(string $template, array $context = []): string
@@ -263,6 +298,14 @@ abstract class AbstractWidget implements WidgetTypeInterface
     public function setTwig(Environment $twig): self
     {
         $this->twig = $twig;
+
+        return $this;
+    }
+
+    #[Required]
+    public function setFormRegistry(FormRegistryInterface $formRegistry): self
+    {
+        $this->formRegistry = $formRegistry;
 
         return $this;
     }

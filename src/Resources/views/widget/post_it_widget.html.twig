@@ -11,19 +11,9 @@
 
 {% set form_id = 'widget-post-it-form_' ~ widget.id %}
 {% block card_body %}
-    <form id="{{ form_id }}" class="dashboard-widget-post-it">
+    {# saved by app.js, with the csrf token of the page (the html of a widget can be cached) #}
+    <form id="{{ form_id }}" class="dashboard-widget-post-it" data-save-url="{{ path('widget_save_config', { 'id': widget.id, 'form': form_id }) }}">
         <textarea class="form-control" name="{{ form_id }}[message]" rows="8">{{ widget.config.message ?? null }}</textarea>
     </form>
 
-    <script>
-        const postit_{{ widget.id }} = document.getElementById('{{ form_id }}');
-        if (postit_{{ widget.id }}) {
-            postit_{{ widget.id }}.querySelector('textarea').addEventListener('input', function () {
-                const xhr = new XMLHttpRequest();
-                xhr.open('POST', "{{ path('widget_save_config', { 'id': widget.id, 'form': form_id }) }}", true);
-                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-                xhr.send(new FormData(postit_{{ widget.id }}));
-            });
-        }
-    </script>
 {% endblock %}

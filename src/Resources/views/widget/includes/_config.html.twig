@@ -1,6 +1,6 @@
 <div id="form_{{ widget.id }}" class="card-body d-none">
     {% if config_form is defined and config_form %}
-        {{ form_start(config_form, {'action': path('widget_save_config', parameters = {id: widget.id, form: config_form.vars.id}), 'method': 'POST'}) }}
+        {{ form_start(config_form, {'action': path('widget_save_config', parameters = {id: widget.id, form: config_form.vars.id}), 'method': 'POST', 'attr': {'data-lle-dashboard-form': ''}}) }}
         {{ form_rest(config_form) }}
         <button id="submit_{{ widget.id }}" class="btn btn-primary" type="submit">
             {{ 'widget.saveConfig' | trans(domain='LleDashboardBundle') }}
@@ -8,7 +8,10 @@
         {{ form_end(config_form) }}
     {% endif %}
 
-    <a class="btn btn-light mt-4" href="{{ path('widget_reset_config', { id: widget.id }) }}">
-        {{ 'widget.defaultConfig' | trans(domain='LleDashboardBundle') }}
-    </a>
+    {# the csrf token is not rendered here, the widget html can be cached: see data-lle-dashboard-form in app.js #}
+    <form method="post" action="{{ path('widget_reset_config', { id: widget.id }) }}" data-lle-dashboard-form>
+        <button class="btn btn-light mt-4" type="submit">
+            {{ 'widget.defaultConfig' | trans(domain='LleDashboardBundle') }}
+        </button>
+    </form>
 </div>

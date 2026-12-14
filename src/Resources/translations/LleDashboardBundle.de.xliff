@@ -74,6 +74,18 @@
                 <source>widget.loadingError</source>
                 <target>Das Widget konnte nicht geladen werden</target>
             </trans-unit>
+            <trans-unit id="reset_widgets.confirm">
+                <source>reset_widgets.confirm</source>
+                <target>Auf die Standard-Widgets zurücksetzen? Ihr aktuelles Dashboard wird ersetzt.</target>
+            </trans-unit>
+            <trans-unit id="dashboard.administration.set_as_default.confirm">
+                <source>dashboard.administration.set_as_default.confirm</source>
+                <target>Mein Dashboard als Standard-Dashboard verwenden? Das bisherige Standard-Dashboard wird gelöscht.</target>
+            </trans-unit>
+            <trans-unit id="dashboard.administration.delete_all.confirm">
+                <source>dashboard.administration.delete_all.confirm</source>
+                <target>Die Dashboards ALLER Benutzer zurücksetzen? Dies kann nicht rückgängig gemacht werden.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

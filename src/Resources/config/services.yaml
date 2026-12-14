@@ -16,6 +16,7 @@ services:
             - setSecurity: ['@Symfony\Bundle\SecurityBundle\Security']
             - setTwig: ['@twig']
             - setFormFactory: ['@form.factory']
+            - setFormRegistry: ['@form.registry']
 
     Lle\DashboardBundle\Repository\:
         resource: '../../Repository/*'
