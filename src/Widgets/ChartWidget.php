@@ -41,7 +41,6 @@ class ChartWidget extends AbstractWidget
         return $this->createForm(ChartWidgetType::class, null, [
             'config' => is_string($config) ? $config : '',
             'chartList' => $this->getChartList(),
-            'csrf_protection' => false,
         ]);
     }
 

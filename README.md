@@ -211,8 +211,8 @@ submitted to it and is only saved when the form is valid (otherwise the answer i
 ```php
 public function getConfigForm(): FormInterface
 {
-    // no csrf_protection: the save request already carries the token of the dashboard
-    return $this->createForm(InterventionWidgetType::class, null, ['csrf_protection' => false]);
+    // createForm() has no csrf_protection by default: the save request already carries the token of the dashboard
+    return $this->createForm(InterventionWidgetType::class);
 }
 
 public function render()

@@ -83,7 +83,7 @@ class DashboardController extends AbstractController
         return $this->forward(self::class . '::renderWidget', ['id' => $widget->getId()]);
     }
 
-    #[Route('/dashboard/remove_widget/{id}', name: 'remove_widget', options: ['expose' => true], methods: ['POST'])]
+    #[Route('/dashboard/remove_widget/{id}', name: 'remove_widget', requirements: ['id' => '\d+'], options: ['expose' => true], methods: ['POST'])]
     public function removeWidget(Request $request, int $id): JsonResponse
     {
         $this->denyUnlessValidCsrfToken($request);
@@ -102,13 +102,14 @@ class DashboardController extends AbstractController
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', options: ['expose' => true], methods: ['POST'])]
+    #[Route('/dashboard/update_widget/{id}/{x}/{y}/{width}/{height}', name: 'update_widget', requirements: ['id' => '\d+', 'x' => '\d+', 'y' => '\d+', 'width' => '\d+', 'height' => '\d+'], options: ['expose' => true], methods: ['POST'])]
     public function updateWidget(Request $request, int $id, ?int $x, ?int $y, ?int $width, ?int $height): JsonResponse
     {
         $this->denyUnlessValidCsrfToken($request);
 
         if (
             $x === null || $x < 0 || $x >= self::LAYOUT_MAX_COLUMNS
+            || $width === null || $x + $width > self::LAYOUT_MAX_COLUMNS
             || $y === null || $y < 0 || $y > self::LAYOUT_MAX_ROWS
             || $width === null || $width < 1 || $width > self::LAYOUT_MAX_COLUMNS
             || $height === null || $height < 1 || $height > self::LAYOUT_MAX_ROWS
@@ -128,7 +129,7 @@ class DashboardController extends AbstractController
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/update_title/{id}', name: 'update_title', options: ['expose' => true], methods: ['POST'])]
+    #[Route('/dashboard/update_title/{id}', name: 'update_title', requirements: ['id' => '\d+'], options: ['expose' => true], methods: ['POST'])]
     public function updateWidgetTitle(Request $request, int $id): JsonResponse
     {
         $this->denyUnlessValidCsrfToken($request);
@@ -146,7 +147,7 @@ class DashboardController extends AbstractController
         return new JsonResponse(true);
     }
 
-    #[Route('/dashboard/render_widget/{id}', name: 'render_widget', options: ['expose' => true])]
+    #[Route('/dashboard/render_widget/{id}', name: 'render_widget', requirements: ['id' => '\d+'], options: ['expose' => true])]
     public function renderWidget(WidgetProvider $provider, int $id): Response
     {
         $widget = $this->getOwnedWidget($id);
@@ -156,7 +157,7 @@ class DashboardController extends AbstractController
         return new Response($this->getWidgetContent($widgetType));
     }
 
-    #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config', methods: ['POST'])]
+    #[Route('/dashboard/widget_save_config/{id}/{form}', name: 'widget_save_config', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function saveConfig(WidgetProvider $provider, Request $request, int $id, string $form): Response
     {
         $this->denyUnlessValidCsrfToken($request);
@@ -179,7 +180,8 @@ class DashboardController extends AbstractController
             }
 
             // the config is stored as it was posted, the form only says whether it is acceptable
-            unset($config['_token']);
+            // the token of the form (if the form has one) is not part of the config
+            unset($config[$configForm->getConfig()->getOption('csrf_field_name', '_token')]);
             $configForm->submit($config ?? []);
             // the validator is what reports the fields the form does not know: do not depend on it
             if ($configForm->getExtraData()) {
@@ -207,7 +209,7 @@ class DashboardController extends AbstractController
     /**
      * Reset config and title of widget.
      */
-    #[Route('/dashboard/widget_reset_config/{id}', name: 'widget_reset_config', methods: ['POST'])]
+    #[Route('/dashboard/widget_reset_config/{id}', name: 'widget_reset_config', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function resetConfig(Request $request, int $id): Response
     {
         $this->denyUnlessValidCsrfToken($request);
@@ -315,7 +317,7 @@ class DashboardController extends AbstractController
         return $this->redirectToRoute("homepage");
     }
 
-    #[Route('/dashboard/print_widget/{id}', name: 'print_widget', options: ['expose' => true])]
+    #[Route('/dashboard/print_widget/{id}', name: 'print_widget', requirements: ['id' => '\d+'], options: ['expose' => true])]
     public function printWidget(WidgetProvider $provider, int $id): Response
     {
         $widget = $this->getOwnedWidget($id);
@@ -341,8 +343,12 @@ class DashboardController extends AbstractController
      */
     protected function isStorableConfig(mixed $value, int $depth = 0): bool
     {
-        if ($depth === 0 && strlen((string)json_encode($value)) > self::CONFIG_MAX_SIZE) {
-            return false;
+        if ($depth === 0) {
+            // invalid UTF-8 cannot be stored as json either
+            $json = json_encode($value);
+            if ($json === false || strlen($json) > self::CONFIG_MAX_SIZE) {
+                return false;
+            }
         }
 
         if (is_array($value)) {

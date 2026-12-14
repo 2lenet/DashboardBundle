@@ -86,7 +86,8 @@ already has the token of the dashboard, and the token rendered in a cached widge
 ```php
 public function getConfigForm(): FormInterface
 {
-    return $this->createForm(InterventionWidgetType::class, null, ['csrf_protection' => false]);
+    // createForm() disables the CSRF protection of the form by default (the dashboard token is enough)
+    return $this->createForm(InterventionWidgetType::class);
 }
 
 public function render(): string

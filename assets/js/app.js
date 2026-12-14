@@ -129,7 +129,7 @@ function csrfToken() {
 function post(url, body = undefined) {
     return fetch(url, {
         method: "POST",
-        headers: {"X-CSRF-Token": csrfToken()},
+        headers: {"X-CSRF-Token": csrfToken(), "X-Requested-With": "XMLHttpRequest"},
         body
     });
 }

@@ -174,8 +174,8 @@ abstract class AbstractWidget implements WidgetTypeInterface
      * by the dashboard is submitted to it and only saved when it is valid.
      *
      * The form must be the one displayed in the widget (same name: createForm() names it after the
-     * widget id) and be created with 'csrf_protection' => false, the request is already protected
-     * by the token of the dashboard. A widget that returns null has its config checked for its
+     * widget id) and be created with createForm(), which disables the csrf protection of the form: the request is
+     * already protected by the token of the dashboard (and the html of a widget can be cached). A widget that returns null has its config checked for its
      * shape only (scalars, 3 levels of arrays, 64 KB).
      */
     public function getConfigForm(): ?FormInterface
@@ -252,6 +252,10 @@ abstract class AbstractWidget implements WidgetTypeInterface
     {
         // say thank you to PHPStan
         /** @var class-string<FormTypeInterface<mixed>> $type */
+
+        // no csrf token in the form by default: the html of a widget can be cached, and the requests
+        // are protected by the token of the dashboard
+        $options += ['csrf_protection' => false];
 
         return $this->formFactory->createNamed("form_widget_" . $this->getId(), $type, $data, $options);
     }
