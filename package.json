@@ -16,7 +16,7 @@
         "@fortawesome/fontawesome-free": "^5.8.1",
         "@symfony/webpack-encore": "^4.0.0",
         "chart.js": "^4.4.0",
-        "gridstack": "^6.0.1",
+        "gridstack": "^14.1.1",
         "sass": "^1.97.0",
         "sass-loader": "^13.0.0",
         "webpack": "^5.74.0",
