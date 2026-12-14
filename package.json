@@ -14,7 +14,7 @@
         "@babel/core": "^7.19.1",
         "@babel/preset-env": "^7.19.1",
         "@fortawesome/fontawesome-free": "^5.8.1",
-        "@symfony/webpack-encore": "^4.0.0",
+        "@symfony/webpack-encore": "^7.2.1",
         "chart.js": "^4.4.0",
         "gridstack": "^6.0.1",
         "sass": "^1.97.0",
