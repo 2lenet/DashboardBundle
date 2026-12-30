@@ -3,7 +3,6 @@
 namespace Lle\DashboardBundle\Widgets;
 
 use Lle\DashboardBundle\Contracts\WidgetTypeInterface;
-use Lle\DashboardBundle\Entity\Widget;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
@@ -16,17 +15,8 @@ abstract class AbstractWidget implements WidgetTypeInterface
 {
     protected ?int $id = 0;
 
-    // x position
-    protected ?int $x = 0;
-
-    // y position
-    protected ?int $y = 0;
-
     // widget width
     protected ?int $width = 4;
-
-    // widget height
-    protected ?int $height = 5;
 
     // json config
     protected ?array $config = null;
@@ -59,30 +49,6 @@ abstract class AbstractWidget implements WidgetTypeInterface
     public function getWidth(): ?int
     {
         return $this->width;
-    }
-
-    /**
-     * @inheritdoc
-     */
-    public function getHeight(): ?int
-    {
-        return $this->height;
-    }
-
-    /**
-     * @inheritdoc
-     */
-    public function getX(): ?int
-    {
-        return $this->x;
-    }
-
-    /**
-     * @inheritdoc
-     */
-    public function getY(): ?int
-    {
-        return $this->y;
     }
 
     /**
@@ -143,21 +109,6 @@ abstract class AbstractWidget implements WidgetTypeInterface
         return $this->title;
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function setParams(Widget $widget): self
-    {
-        $this->id = $widget->getId();
-        $this->x = $widget->getX();
-        $this->y = $widget->getY();
-        $this->width = $widget->getWidth();
-        $this->height = $widget->getHeight();
-        $this->config = $widget->getConfig();
-        $this->title = $widget->getTitle();
-
-        return $this;
-    }
     public function setConfig(array $config): self
     {
         $this->config = $config;
@@ -172,21 +123,8 @@ abstract class AbstractWidget implements WidgetTypeInterface
     }
 
     /**
-     * The form that configures the widget, if it has one: when it returns a form, the config posted
-     * by the dashboard is submitted to it and only saved when it is valid.
-     *
-     * The form must be the one displayed in the widget (same name: createForm() names it after the
-     * widget id) and be created with createForm(), which disables the csrf protection of the form: the request is
-     * already protected by the token of the dashboard (and the html of a widget can be cached). A widget that returns null has its config checked for its
-     * shape only (scalars, 3 levels of arrays, 64 KB).
-     */
-    public function getConfigForm(): ?FormInterface
-    {
-        return null;
-    }
-
-    /**
-     * Static dashboard only. No data_class: the form's array data is merged into the widget config.
+     * The form each user can configure the widget with, if it has one.
+     * No data_class: the form's array data is merged into the widget config.
      *
      * @return class-string<FormTypeInterface<mixed>>|null
      */
@@ -213,14 +151,6 @@ abstract class AbstractWidget implements WidgetTypeInterface
     /**
      * @inheritdoc
      */
-    public function supportsAjax(): bool
-    {
-        return true;
-    }
-
-    /**
-     * @inheritdoc
-     */
     public function getCacheKey(): string
     {
         /** @var non-empty-string $uniqueKey */
@@ -228,10 +158,7 @@ abstract class AbstractWidget implements WidgetTypeInterface
         $uniqueKey = json_encode([
             $this->config,
             $this->width,
-            $this->height,
             $this->title,
-            $this->x,
-            $this->y,
             $this->security->getUser()?->getUserIdentifier(),
             class_exists(\Locale::class) ? \Locale::getDefault() : null,
         ]);
@@ -255,8 +182,7 @@ abstract class AbstractWidget implements WidgetTypeInterface
         // say thank you to PHPStan
         /** @var class-string<FormTypeInterface<mixed>> $type */
 
-        // no csrf token in the form by default: the html of a widget can be cached, and the requests
-        // are protected by the token of the dashboard
+        // no csrf token in the form by default: the html of a widget can be cached
         // the option only exists with the csrf extension of the form component (csrf disabled in the
         // application, or no security-csrf: it does not)
         if (!isset($options['csrf_protection']) && $this->isCsrfProtectionDefined($type)) {

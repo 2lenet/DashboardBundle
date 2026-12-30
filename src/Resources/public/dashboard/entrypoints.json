@@ -1,14 +1,5 @@
 {
   "entrypoints": {
-    "app": {
-      "css": [
-        "/app.css",
-        "/app.rtl.css"
-      ],
-      "js": [
-        "/app.js"
-      ]
-    },
     "print": {
       "js": [
         "/print.js"

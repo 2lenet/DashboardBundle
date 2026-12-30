@@ -2,22 +2,6 @@
 <xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
     <file source-language="en" datatype="plaintext" original="file.ext">
         <body>
-            <trans-unit id="dashboard">
-                <source>dashboard</source>
-                <target>Dashboard</target>
-            </trans-unit>
-            <trans-unit id="available_widgets">
-                <source>available_widgets</source>
-                <target>Ajouter un widget</target>
-            </trans-unit>
-            <trans-unit id="widget.editTitle">
-                <source>widget.editTitle</source>
-                <target>Modifier le titre</target>
-            </trans-unit>
-            <trans-unit id="widget.deleteWidget">
-                <source>widget.deleteWidget</source>
-                <target>Supprimer le widget</target>
-            </trans-unit>
             <trans-unit id="widget.configWidget">
                 <source>widget.configWidget</source>
                 <target>Configuration du widget</target>
@@ -30,41 +14,9 @@
                 <source>widget.defaultConfig</source>
                 <target>Configuration par défaut</target>
             </trans-unit>
-            <trans-unit id="reset_widgets">
-                <source>reset_widgets</source>
-                <target>Widgets par défaut</target>
-            </trans-unit>
-            <trans-unit id="widget.loading">
-                <source>widget.loading</source>
-                <target>Chargement en cours</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration">
-                <source>dashboard.administration</source>
-                <target>Administration Dashboard</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.set_as_default">
-                <source>dashboard.administration.set_as_default</source>
-                <target>Mettre mon dashboard par défaut</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.delete_all">
-                <source>dashboard.administration.delete_all</source>
-                <target>Réinitialiser tous les dashboards</target>
-            </trans-unit>
-            <trans-unit id="action.validate">
-                <source>action.validate</source>
-                <target>Valider</target>
-            </trans-unit>
-            <trans-unit id="widget.postit.title">
-                <source>widget.postit.title</source>
-                <target>Post-It</target>
-            </trans-unit>
             <trans-unit id="widget.print">
                 <source>widget.print</source>
                 <target>Imprimer</target>
-            </trans-unit>
-            <trans-unit id="widget.stats.title">
-                <source>widget.stats.title</source>
-                <target>Statistiques (configurable)</target>
             </trans-unit>
             <trans-unit id="text.config_stats">
                 <source>text.config_stats</source>
@@ -73,18 +25,6 @@
             <trans-unit id="widget.loadingError">
                 <source>widget.loadingError</source>
                 <target>Le widget n'a pas pu être chargé</target>
-            </trans-unit>
-            <trans-unit id="reset_widgets.confirm">
-                <source>reset_widgets.confirm</source>
-                <target>Remettre les widgets par défaut ? Votre dashboard actuel sera remplacé.</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.set_as_default.confirm">
-                <source>dashboard.administration.set_as_default.confirm</source>
-                <target>Utiliser mon dashboard comme dashboard par défaut ? L'ancien dashboard par défaut sera supprimé.</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.delete_all.confirm">
-                <source>dashboard.administration.delete_all.confirm</source>
-                <target>Réinitialiser les dashboards de TOUS les utilisateurs ? Cette action est irréversible.</target>
             </trans-unit>
         </body>
     </file>

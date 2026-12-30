@@ -16,7 +16,8 @@ use Lle\DashboardBundle\Widgets\AbstractWidget;
 class StaticDashboardService
 {
     private const string MISSING_PROVIDER_MESSAGE = 'The static dashboard requires a widget provider. '
-        . 'Set "lle_dashboard.static_widget_provider" to the FQCN of your %s implementation.';
+        . 'Set "lle_dashboard.static_widget_provider" to the FQCN of your %s implementation. '
+        . 'The customizable dashboard was removed in 3.0, see UPGRADE-3.0.md.';
 
     public function __construct(
         protected ?StaticWidgetProviderInterface $provider = null,

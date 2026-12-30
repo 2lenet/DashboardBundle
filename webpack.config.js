@@ -23,7 +23,6 @@ function basic(path, Encore){
  * Config for sb-admin layout
  */
 basic('dashboard', Encore)
-    .addEntry("app", "./assets/js/app.js")
     .addEntry("print", "./assets/js/print.js")
     .addEntry("staticapp", "./assets/js/staticapp.js")
 ;

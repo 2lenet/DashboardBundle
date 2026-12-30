@@ -2,11 +2,13 @@
 
 namespace Lle\Tests\Services;
 
+use Lle\DashboardBundle\Contracts\ChartProviderInterface;
 use Lle\DashboardBundle\Dto\ConfiguredStaticWidget;
 use Lle\DashboardBundle\Entity\StaticWidgetConfig;
 use Lle\DashboardBundle\Repository\StaticWidgetConfigRepository;
 use Lle\DashboardBundle\Service\StaticWidgetConfigService;
 use Lle\DashboardBundle\Widgets\AbstractWidget;
+use Lle\DashboardBundle\Widgets\ChartWidget;
 use Lle\Tests\Fixtures\FilterableWidget;
 use Lle\Tests\Fixtures\PlainWidget;
 use PHPUnit\Framework\TestCase;
@@ -216,6 +218,33 @@ class StaticWidgetConfigServiceTest extends TestCase
         $this->assertArrayHasKey('someone_else|' . self::WIDGET_KEY, $this->storedConfigs);
         $this->assertFalse($configured->isCustomized());
         $this->assertNull($this->configOf($configured, 'level'));
+    }
+
+    public function testTheChartOfTheUserIsSavedAndReadBack(): void
+    {
+        $provider = $this->createMock(ChartProviderInterface::class);
+        $provider->method('getChartList')->willReturn(['SALES-MONTH-12']);
+        $widget = new ChartWidget(['kpi' => $provider]);
+
+        $this->createService()->save(self::WIDGET_KEY, $widget, $this->createRequest(['chart' => 'kpi-SALES-MONTH-12']));
+        $configured = $this->createService()->configure(self::WIDGET_KEY, $widget);
+
+        $this->assertSame('kpi-SALES-MONTH-12', $this->configOf($configured, 'chart'));
+        $this->assertSame('kpi-SALES-MONTH-12', $configured->getForm()?->children['chart']->vars['value']);
+    }
+
+    public function testAnUnknownChartIsRefused(): void
+    {
+        $widget = new ChartWidget([]);
+
+        $configured = $this->createService()->save(
+            self::WIDGET_KEY,
+            $widget,
+            $this->createRequest(['chart' => 'kpi-UNKNOWN']),
+        );
+
+        $this->assertFalse($configured->getForm()?->vars['valid']);
+        $this->assertSame([], $this->storedConfigs);
     }
 
     private function asAbstractWidget(ConfiguredStaticWidget $configured): AbstractWidget
