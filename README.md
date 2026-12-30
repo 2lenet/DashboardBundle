@@ -49,6 +49,50 @@ php bin/console doctrine:migrations:migrate
 ```
 > :warning: Do not forget to check your migration file !
 
+## Assets
+
+The bundle is a [Symfony UX](https://symfony.com/bundles/StimulusBundle/current/index.html) package
+(`@2lenet/dashboard2-bundle`): Stimulus controllers and a compiled stylesheet, for AssetMapper and for Webpack Encore. The
+templates of the bundle load nothing: your layout does.
+
+- **AssetMapper**: the bundle registers its folder. Link the stylesheets in your layout, before yours:
+
+  ```twig
+  <link rel="stylesheet" href="{{ asset('@2lenet/crudit-ui-bundle/ui.css') }}">
+  <link rel="stylesheet" href="{{ asset('@2lenet/dashboard2-bundle/dashboard.css') }}">
+  ```
+
+- **Webpack Encore**: add the packages to your `package.json`, run `npm install`, import the stylesheets in your entry
+  point, and build again:
+
+  ```json
+  "@2lenet/crudit-ui-bundle": "file:vendor/2lenet/crudit-ui-bundle/assets",
+  "@2lenet/dashboard2-bundle": "file:vendor/2lenet/dashboard2-bundle/assets"
+  ```
+
+  ```js
+  import '@2lenet/crudit-ui-bundle/dist/ui.css';
+  import '@2lenet/dashboard2-bundle/dist/dashboard.css';
+  ```
+
+In both cases, the controllers must be in `assets/controllers.json` (Flex adds them), then run
+`php bin/console cache:clear`:
+
+```json
+"@2lenet/dashboard2-bundle": {
+    "dashboard": {"enabled": true, "fetch": "eager"},
+    "widget": {"enabled": true, "fetch": "eager"},
+    "print": {"enabled": true, "fetch": "lazy"}
+}
+```
+
+Keep `@symfony/ux-chartjs` there if you use the chart widget. If your project has no Stimulus yet, see the
+[installation of CruditUiBundle](https://github.com/2lenet/CruditUiBundle/blob/main/docs/installation.md#project-created-before-stimulus-encore).
+
+The pages of the bundle extend your `base.html.twig`, which must have the blocks `page_title`, `head_stylesheets`,
+`head_javascript`, `body` and `main`, and load your stylesheets and your JavaScript outside of `body`: the print page
+rewrites it.
+
 ## Creating widgets
 
 ### With the maker:
@@ -87,7 +131,7 @@ How do I get the logged user ?!
 * Use $this->security->getUser().
 
 Why is the dashboard ugly/not working ?!
-* `bin/console asset:install`.
+* Check that the stylesheets are linked and the controllers enabled, see [Assets](#assets).
 
 Why do I get a 404 ?
 * RTFM. Add the routes as specified above.
@@ -379,11 +423,15 @@ role first. With the provider above, `staticIndex` is `"workflow"`, `"boxs"`, et
 
 ### 6. Assets
 
-The javascript of the static dashboard (ajax loading of the widgets, tabs) ships in the bundle's compiled
-`staticapp.js`, which the template already loads. After upgrading the bundle, refresh the published assets:
+The widgets and the tabs need the Stimulus controllers of the bundle, see [Assets](#assets).
 
-```
-php bin/console assets:install
+A widget that draws its own chart (`new Chart(...)` in its template) needs Chart.js, which your project provides:
+
+```js
+// assets/app.js
+import Chart from 'chart.js/auto';
+
+window.Chart = Chart;
 ```
 
 ## Widget visibility
@@ -448,8 +496,8 @@ A few things worth noting:
 - **The widgets of a tab are only fetched the first time that tab is displayed.** Besides saving requests, this is what
   lets a widget compute its own width: a table or a chart rendered inside a hidden pane would size itself against a
   zero-width container.
-- The tab bar is plain Bootstrap 5 markup (`nav-tabs` + `tab-content`) driven by the bundle's own javascript: there is
-  nothing else to load, and the widget templates need no change.
+- The tab bar is plain Bootstrap 5 markup (`nav-tabs` + `tab-content`) driven by the Stimulus controllers of the
+  bundle: the widget templates need no change.
 
 ## Per-user widget configuration
 
@@ -555,7 +603,7 @@ and the browser's print dialog opens once the page is loaded. The route applies 
 `render_static_widget`.
 
 The page extends your `base.html.twig`, without its navigation (`body` block), so the widget keeps the application's
-styles. `getCssTagsForPrint()` / `getJsTagsForPrint()` add Encore entries to it.
+styles. `getCssTagsForPrint()` / `getJsTagsForPrint()` add Encore entries to it (they have no effect under AssetMapper).
 
 A widget sized for the dashboard grid (fixed height, scroll box, collapsed rows...) usually needs a few print rules:
 the widget is wrapped in `.lle-dashboard-print`, so scope them under it in your own stylesheet:

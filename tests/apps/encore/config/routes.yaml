@@ -1,0 +1,2 @@
+lle_dashboard:
+    resource: '@LleDashboardBundle/Resources/config/routes.yaml'

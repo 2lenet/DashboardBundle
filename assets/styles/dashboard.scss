@@ -1,0 +1,47 @@
+// Not in a cascade layer: the templates still use the classes of Bootstrap, and Bootstrap, not in a layer in most
+// projects, would win over these rules.
+.static-dashboard {
+    .card-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0.25rem 0;
+    }
+
+    .static-widget-container {
+        position: relative;
+    }
+
+    .static-widget-actions {
+        position: absolute;
+        top: 0.4rem;
+        inset-inline-end: calc(var(--bs-gutter-x, 0rem) * 0.5 + 0.4rem);
+        z-index: 3;
+        display: flex;
+
+        // room for the buttons, on the header of a card that is the widget or that the widget wraps
+        ~ .card > .card-header,
+        ~ * > .card > .card-header {
+            padding-inline-end: 5rem;
+        }
+    }
+
+    .static-widget-config-panel {
+        position: absolute;
+        top: 2.6rem;
+        inset-inline-end: calc(var(--bs-gutter-x, 0rem) * 0.5 + 0.4rem);
+        z-index: 4;
+        width: min(28rem, calc(100% - var(--bs-gutter-x, 0rem) - 0.8rem));
+    }
+}
+
+.lle-dashboard-print {
+    // !important: the widgets have the class h-100 of Bootstrap
+    .card {
+        height: auto !important;
+        break-inside: auto;
+    }
+
+    @media print {
+        padding: 0 !important;
+    }
+}

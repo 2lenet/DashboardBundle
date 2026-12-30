@@ -1,15 +1,21 @@
-{# Placeholders of a set of static widgets, filled by ajax (see static_dashboard.html.twig) #}
+{# Placeholders of a set of static widgets, filled by the controllers "dashboard" and "widget" (assets/dist/controllers) #}
 <div class="static-dashboard row">
     {% for index, widget in widgets %}
-        <div class="{{ widget.staticCssClass }} mb-4 static-widget-container" data-widget-index="{{ index }}">
+        <div
+            class="{{ widget.staticCssClass }} mb-4 static-widget-container"
+            data-widget-index="{{ index }}"
+            data-controller="2lenet--dashboard2-bundle--widget"
+            data-2lenet--dashboard2-bundle--widget-url-value="{{ path('render_static_widget', {staticIndex: index}) }}"
+            data-2lenet--dashboard2-bundle--dashboard-target="widget"
+        >
             <div class="card border-dark h-100">
                 <div class="card-header text-dark">
                     <h5 class="card-title mb-0">{{ widget.title | default(widget.name|trans) }}</h5>
                 </div>
                 <div class="card-body text-center">
-                    <i class="fa fa-5x fa-circle-o-notch fa-spin" data-widget-spinner></i>
-                    {# Displayed by the javascript when the widget could not be loaded #}
-                    <p class="text-danger mb-0" data-widget-error hidden>
+                    <i class="fa fa-5x fa-circle-o-notch fa-spin" data-2lenet--dashboard2-bundle--widget-target="spinner"></i>
+                    {# Displayed when the widget could not be loaded #}
+                    <p class="text-danger mb-0" data-2lenet--dashboard2-bundle--widget-target="error" hidden>
                         <i class="fa fa-exclamation-triangle me-2"></i>
                         {{ 'widget.loadingError'|trans(domain='LleDashboardBundle') }}
                     </p>

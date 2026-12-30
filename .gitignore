@@ -1,3 +1,4 @@
 node_modules
 .phpunit.cache
 vendor
+/assets/package-lock.json

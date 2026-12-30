@@ -7,7 +7,7 @@ DashboardBundle 3.0 is a **breaking** release, released together with CruditBund
 
 ## Checklist
 
-1. Install CruditUiBundle and Stimulus (see CruditBundle `UPGRADE-2.0.md` §1).
+1. Load the assets from your project, and provide Chart.js if your widgets use it (§5).
 2. Replace `getStaticCssClass()` by the widget size.
 3. Update the widget templates extending `base_widget.html.twig`.
 4. Drop the customizable dashboard: write a widget provider, drop its table (§1).
@@ -120,7 +120,7 @@ grep -rn "config_form\|getConfigForm()\|createForm(" src/ templates/
 | `getMyWidgets()` and `setDefaultWidgetsForUser()` of `WidgetProvider` | Your provider. `getWidgetTypes()` and `getWidgetType()` are kept, the constructor only takes the widgets |
 | Routes `add_widget`, `remove_widget`, `update_widget`, `update_title`, `render_widget`, `print_widget`, `widget_save_config`, `widget_reset_config`, `delete_my_widgets`, `/dashboard/admin/*` | `render_static_widget`, `print_static_widget`, `static_widget_save_config`, `static_widget_reset_config` |
 | Templates `dashboard/dashboard`, `widget/empty_widget`, `widget/post_it_widget`, `widget/includes/*` | — |
-| `app.js` and `app.css` in `bundles/lledashboard/dashboard/`, GridStack, the PDF export (html2pdf) | `staticapp.js`, `staticapp.css`, the print button |
+| `app.js` and `app.css` in `bundles/lledashboard/dashboard/`, GridStack, the PDF export (html2pdf) | The assets of the bundle (§5), the print button |
 | `getTemplateForPrint()`, `getDataForPrint()`, template `widget/print_widget` | Override the print page, see below. `getCssTagsForPrint()` and `getJsTagsForPrint()` are kept |
 | `printable: false` given to the template of a widget | `isStaticPrintable()` returning `false` in the widget: the print button is displayed otherwise |
 | `exportable` (orientation, format) given to the template of a widget | Nothing, remove it: they are chosen in the print dialog of the browser |
@@ -199,7 +199,96 @@ the override.
 checklist, quick links, free widget). Their filters reuse the identifiers of the matching list so
 that "see all" keeps the criteria. *To be filled.*
 
-## 5. Dependencies
+## 5. Assets and dependencies
+
+### 5.1 The assets are loaded by your project
+
+The bundle no longer publishes anything in `public/bundles/lledashboard/` (delete the folder), and its templates no longer
+load any stylesheet or JavaScript. It is a Symfony UX package, for AssetMapper and for Webpack Encore. **Without the steps
+below, the widgets stay on their loading spinner.**
+
+The bundle is a [Symfony UX](https://symfony.com/bundles/StimulusBundle/current/index.html) package
+(`@2lenet/dashboard2-bundle`): Stimulus controllers and a compiled stylesheet, for AssetMapper and for Webpack Encore. The
+templates of the bundle load nothing: your layout does.
+
+- **AssetMapper**: the bundle registers its folder. Link the stylesheets in your layout, before yours:
+
+  ```twig
+  <link rel="stylesheet" href="{{ asset('@2lenet/crudit-ui-bundle/ui.css') }}">
+  <link rel="stylesheet" href="{{ asset('@2lenet/dashboard2-bundle/dashboard.css') }}">
+  ```
+
+- **Webpack Encore**: add the packages to your `package.json`, run `npm install`, import the stylesheets in your entry
+  point, and build again:
+
+  ```json
+  "@2lenet/crudit-ui-bundle": "file:vendor/2lenet/crudit-ui-bundle/assets",
+  "@2lenet/dashboard2-bundle": "file:vendor/2lenet/dashboard2-bundle/assets"
+  ```
+
+  ```js
+  import '@2lenet/crudit-ui-bundle/dist/ui.css';
+  import '@2lenet/dashboard2-bundle/dist/dashboard.css';
+  ```
+
+In both cases, the controllers must be in `assets/controllers.json` (Flex adds them), then run
+`php bin/console cache:clear`:
+
+```json
+"@2lenet/dashboard2-bundle": {
+    "dashboard": {"enabled": true, "fetch": "eager"},
+    "widget": {"enabled": true, "fetch": "eager"},
+    "print": {"enabled": true, "fetch": "lazy"}
+}
+```
+
+Keep `@symfony/ux-chartjs` there if you use the chart widget. If your project has no Stimulus yet, see the
+[installation of CruditUiBundle](https://github.com/2lenet/CruditUiBundle/blob/main/docs/installation.md#project-created-before-stimulus-encore).
+
+The attributes `data-static-tab`, `data-static-tab-pane`, `data-static-widget-*`, `data-widget-spinner` and
+`data-widget-error` are gone: update your overrides of `dashboard/*.html.twig`. The CSS classes, `data-widget-index`, the
+event `lle-dashboard:widget-rendered` and the address of the tabs (`#tab-<key>`) do not change.
+
+```bash
+grep -rnE "lledashboard/|data-static-|data-widget-(spinner|error)" templates/ assets/
+```
+
+### 5.2 Chart.js
+
+The bundle no longer provides the global `Chart`. The widgets that draw their own charts stay empty, with an error in the
+console of the browser, until your project provides it. Find them:
+
+```bash
+grep -rnE "new Chart\(|\bChart\." templates/
+```
+
+```js
+// assets/app.js
+import Chart from 'chart.js/auto';
+
+window.Chart = Chart;
+```
+
+- `chart.js` must be in your `package.json` (`npm install chart.js`) or your `importmap.php`
+  (`php bin/console importmap:require chart.js/auto`).
+- The bundle provided version 4.4. If your project is on version 3, your charts change version: upgrade to version 4, or
+  check them.
+- The charts of `ChartWidget` are not concerned, they use Symfony UX.
+
+### 5.3 FOSJsRoutingBundle
+
+The bundle no longer requires `friendsofsymfony/jsrouting-bundle`: add it to your project if you use `Routing.generate()`.
+The routes `render_static_widget` and `print_static_widget` are no longer exposed to it: write their address in your
+templates with `path()`.
+
+```bash
+grep -rn "Routing.generate" templates/ assets/
+```
+
+### 5.4 Other dependencies
+
+`2lenet/crudit-ui-bundle` and `symfony/stimulus-bundle` are required, and installed with the bundle. CruditUiBundle needs
+the `intl` extension of PHP.
 
 `symfony/dom-crawler` is no longer required by the bundle: add it to your project if you use it.
 

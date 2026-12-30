@@ -2,16 +2,6 @@
 
 {% block page_title %}{{ 'dashboard'|trans(domain='messages') }}{% endblock %}
 
-{% block head_javascript %}
-    {{ parent() }}
-    <script src="{{ asset('bundles/lledashboard/dashboard/staticapp.js') }}"></script>
-{% endblock %}
-
-{% block head_stylesheets %}
-    {{ parent() }}
-    <link rel="stylesheet" href="{{ asset('bundles/lledashboard/dashboard/staticapp.css') }}"/>
-{% endblock %}
-
 {% block main %}
     {{ parent() }}
     <div class="page-header">
@@ -29,41 +19,44 @@
     {% set dashboardTabs = tabs|default([]) %}
     {% set dashboardWidgets = widgets|default([]) %}
 
-    {% if dashboardTabs is not empty %}
-        <ul class="nav nav-tabs static-dashboard-tabs mb-4" role="tablist">
-            {% for entry in dashboardTabs %}
-                <li class="nav-item" role="presentation">
-                    <button
-                        class="nav-link{{ loop.first ? ' active' }}{{ entry.tab.cssClass ? ' ' ~ entry.tab.cssClass }}"
-                        id="static-tab-{{ entry.tab.key }}"
-                        type="button"
-                        role="tab"
-                        aria-controls="static-tab-pane-{{ entry.tab.key }}"
-                        aria-selected="{{ loop.first ? 'true' : 'false' }}"
-                        data-static-tab="{{ entry.tab.key }}"
+    <div data-controller="2lenet--dashboard2-bundle--dashboard">
+        {% if dashboardTabs is not empty %}
+            <ul class="nav nav-tabs static-dashboard-tabs mb-4" role="tablist">
+                {% for entry in dashboardTabs %}
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link{{ loop.first ? ' active' }}{{ entry.tab.cssClass ? ' ' ~ entry.tab.cssClass }}"
+                            id="static-tab-{{ entry.tab.key }}"
+                            type="button"
+                            role="tab"
+                            aria-controls="static-tab-pane-{{ entry.tab.key }}"
+                            aria-selected="{{ loop.first ? 'true' : 'false' }}"
+                            data-tab-key="{{ entry.tab.key }}"
+                            data-2lenet--dashboard2-bundle--dashboard-target="tab"
+                            data-action="2lenet--dashboard2-bundle--dashboard#select"
+                        >
+                            {% if entry.tab.icon %}<i class="{{ entry.tab.icon }} me-2"></i>{% endif %}
+                            {{ entry.tab.label | trans }}
+                        </button>
+                    </li>
+                {% endfor %}
+            </ul>
+
+            <div class="tab-content">
+                {% for entry in dashboardTabs %}
+                    <div
+                        class="tab-pane{{ loop.first ? ' active' }}"
+                        id="static-tab-pane-{{ entry.tab.key }}"
+                        role="tabpanel"
+                        aria-labelledby="static-tab-{{ entry.tab.key }}"
+                        data-2lenet--dashboard2-bundle--dashboard-target="panel"{{ loop.first ? '' : ' hidden' }}
                     >
-                        {% if entry.tab.icon %}<i class="{{ entry.tab.icon }} me-2"></i>{% endif %}
-                        {{ entry.tab.label | trans }}
-                    </button>
-                </li>
-            {% endfor %}
-        </ul>
-
-        <div class="tab-content">
-            {% for entry in dashboardTabs %}
-                <div
-                    class="tab-pane{{ loop.first ? ' active' }}"
-                    id="static-tab-pane-{{ entry.tab.key }}"
-                    role="tabpanel"
-                    aria-labelledby="static-tab-{{ entry.tab.key }}"
-                    data-static-tab-pane="{{ entry.tab.key }}"
-                >
-                    {{ include('@LleDashboard/dashboard/_static_widgets.html.twig', { widgets: entry.widgets }) }}
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        {{ include('@LleDashboard/dashboard/_static_widgets.html.twig', { widgets: dashboardWidgets }) }}
-    {% endif %}
-
+                        {{ include('@LleDashboard/dashboard/_static_widgets.html.twig', { widgets: entry.widgets }) }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            {{ include('@LleDashboard/dashboard/_static_widgets.html.twig', { widgets: dashboardWidgets }) }}
+        {% endif %}
+    </div>
 {% endblock %}

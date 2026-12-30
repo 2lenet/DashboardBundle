@@ -29,7 +29,7 @@ class StaticDashboardController extends AbstractController
         ]);
     }
 
-    #[Route('/dashboard/render_static_widget/{staticIndex}', name: 'render_static_widget', options: ['expose' => true])]
+    #[Route('/dashboard/render_static_widget/{staticIndex}', name: 'render_static_widget')]
     public function renderStaticWidget(
         StaticDashboardService $staticDashboard,
         StaticWidgetConfigService $widgetConfig,
@@ -44,7 +44,7 @@ class StaticDashboardController extends AbstractController
         );
     }
 
-    #[Route('/dashboard/print_static_widget/{staticIndex}', name: 'print_static_widget', options: ['expose' => true])]
+    #[Route('/dashboard/print_static_widget/{staticIndex}', name: 'print_static_widget')]
     public function printStaticWidget(
         StaticDashboardService $staticDashboard,
         StaticWidgetConfigService $widgetConfig,

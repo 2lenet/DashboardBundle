@@ -1,0 +1,8 @@
+/var/
+/vendor/
+/public/assets/
+/public/bundles/
+/composer.lock
+/assets/vendor/
+/config/reference.php
+/config/schema.json

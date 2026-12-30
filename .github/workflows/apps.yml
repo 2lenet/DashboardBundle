@@ -1,0 +1,85 @@
+name: Test applications
+
+# The bundle installed as a project does, without CruditBundle, in the two applications of tests/apps: one under
+# AssetMapper, the other built with Webpack Encore. A real browser then drives the dashboard (tests/apps/smoke.mjs).
+
+permissions:
+    contents: read
+
+on:
+    push:
+        branches: [main, feature/redesign]
+    pull_request:
+        branches: [main, feature/redesign]
+
+jobs:
+    app:
+        name: "${{ matrix.app }} (${{ matrix.env }}, ${{ matrix.browser }})"
+
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                app: [assetmapper, encore]
+                env: [dev, prod]
+                browser: [chromium, webkit]
+        env:
+            APP_ENV: ${{ matrix.env }}
+        defaults:
+            run:
+                working-directory: tests/apps/${{ matrix.app }}
+
+        steps:
+            -   uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+                with:
+                    persist-credentials: false
+
+            -   uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+                with:
+                    php-version: '8.4'
+                    tools: composer:v2
+                    extensions: intl, pdo_sqlite
+
+            -   uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+                with:
+                    node-version: 24
+
+            -   name: 'Install the application'
+                run: composer install --no-interaction --prefer-dist
+
+            -   name: 'Database'
+                run: php bin/console doctrine:schema:create
+
+            -   name: 'Assets (AssetMapper)'
+                if: matrix.app == 'assetmapper'
+                run: php bin/console importmap:install
+
+            -   name: 'Compile the assets (AssetMapper, production)'
+                if: matrix.app == 'assetmapper' && matrix.env == 'prod'
+                run: php bin/console asset-map:compile
+
+            -   name: 'Build the assets (Encore)'
+                if: matrix.app == 'encore'
+                run: |
+                    npm install --no-audit --no-fund
+                    npm run ${{ matrix.env == 'prod' && 'build' || 'dev' }}
+
+            # variables_order with E: the server reads APP_ENV of the job
+            -   name: 'Start the server'
+                run: |
+                    php bin/console cache:warmup
+                    php -d variables_order=EGPCS -S 127.0.0.1:8080 -t public > /tmp/server.log 2>&1 &
+
+            -   name: 'Install the browser'
+                working-directory: tests/apps
+                run: |
+                    npm install --no-audit --no-fund
+                    npx playwright install --with-deps ${{ matrix.browser }}
+
+            -   name: 'Smoke test'
+                working-directory: tests/apps
+                run: node smoke.mjs http://127.0.0.1:8080 ${{ matrix.browser }}
+
+            -   name: 'Server log'
+                if: failure()
+                run: cat /tmp/server.log

@@ -1,0 +1,11 @@
+{% extends '@LleDashboard/widget/base_widget.html.twig' %}
+
+{% block widget_body %}
+    <div style="height: 200px;"><canvas id="chart_{{ widget.id }}"></canvas></div>
+    <script>
+        new Chart(document.getElementById('chart_{{ widget.id }}'), {
+            type: 'bar',
+            data: {labels: ['A', 'B'], datasets: [{label: 'Inline', data: [2, 4]}]},
+        });
+    </script>
+{% endblock %}

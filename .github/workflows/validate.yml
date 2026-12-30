@@ -6,6 +6,7 @@ permissions:
 on:
     push:
         branches: [main, feature/redesign]
+        tags: ['*']
     pull_request:
         branches: [main, feature/redesign]
 
@@ -39,8 +40,8 @@ jobs:
             -   name: 'PHP CodeSniffer Validations'
                 run: vendor/bin/phpcs
 
-    front:
-        name: "Front build and audit"
+    assets:
+        name: "Compiled CSS"
 
         runs-on: ubuntu-latest
 
@@ -53,14 +54,10 @@ jobs:
                 with:
                     node-version: 24
 
-            -   name: 'Install the front dependencies'
-                run: npm ci --ignore-scripts
+            -   name: 'Install the dependencies'
+                run: npm install --no-package-lock --ignore-scripts
+                working-directory: assets
 
-            -   name: 'Audit the front dependencies shipped to the browsers'
-                run: npm audit --omit=dev
-
-            -   name: 'Build the bundles'
-                run: npm run build
-
-            -   name: 'Check that the committed bundles are the ones built from the sources'
-                run: git diff --exit-code -- src/Resources/public
+            -   name: 'Check that dist/dashboard.css is the compilation of styles/'
+                run: npm run check
+                working-directory: assets

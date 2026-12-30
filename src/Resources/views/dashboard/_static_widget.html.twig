@@ -8,7 +8,6 @@
                 title="{{ 'widget.print'|trans(domain='LleDashboardBundle') ~ ' "' ~ widget.title|default(widget.name|trans) ~ '"' }}"
                 target="_blank"
                 rel="noopener"
-                data-static-widget-print
             >
                 <i class="fa fa-print"></i>
             </a>
@@ -19,7 +18,8 @@
                 class="btn btn-sm btn-link static-widget-config-toggle {{ customized ? 'text-primary' : 'text-secondary' }}"
                 title="{{ 'widget.configWidget'|trans(domain='LleDashboardBundle') ~ ' "' ~ widget.title|default(widget.name|trans) ~ '"' }}"
                 aria-expanded="{{ isConfigOpen ? 'true' : 'false' }}"
-                data-static-widget-config-toggle
+                data-2lenet--dashboard2-bundle--widget-target="toggle"
+                data-action="2lenet--dashboard2-bundle--widget#toggleConfig"
             >
                 <i class="fa fa-cog"></i>
             </button>
