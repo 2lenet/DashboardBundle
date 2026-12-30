@@ -15,7 +15,6 @@
         "doctrine/doctrine-bundle": "^2.10 || ^3.0",
         "doctrine/orm": "^2.10 || ^3.0",
         "friendsofsymfony/jsrouting-bundle": "^2.2 || ^2.7 || ^3.0",
-        "symfony/dom-crawler": "^7.0 || ^8.0",
         "symfony/form": "^7.0 || ^8.0",
         "symfony/security-bundle": "^7.0 || ^8.0",
         "symfony/ux-chartjs": "^2.0 || ^3.0",

@@ -13,7 +13,6 @@ class ChartWidgetType extends AbstractType
     {
         $builder->add('chart', ChoiceType::class, [
             'choices' => $options['chartList'],
-            'data' => $options['config'],
             'required' => false,
         ]);
     }
@@ -21,7 +20,6 @@ class ChartWidgetType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
-            'config' => '',
             'chartList' => [],
         ]);
     }

@@ -17,6 +17,7 @@ class StaticDashboardController extends AbstractController
 {
     public const string RESET_CSRF_TOKEN_PREFIX = 'static_widget_reset_';
 
+    #[Route('/', name: 'homepage', methods: ['GET'])]
     #[Route('/dashboard/static', name: 'static_dashboard')]
     public function staticDashboard(StaticDashboardService $staticDashboard): Response
     {

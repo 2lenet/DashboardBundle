@@ -2,38 +2,6 @@
 <xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
     <file source-language="en" datatype="plaintext" original="file.ext">
         <body>
-            <trans-unit id="dashboard">
-                <source>dashboard</source>
-                <target>Dashboard</target>
-            </trans-unit>
-            <trans-unit id="available_widgets">
-                <source>available_widgets</source>
-                <target>Add a widget</target>
-            </trans-unit>
-            <trans-unit id="widget.loading">
-                <source>widget.loading</source>
-                <target>Loading</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration">
-                <source>dashboard.administration</source>
-                <target>Dashboard administration</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.set_as_default">
-                <source>dashboard.administration.set_as_default</source>
-                <target>Set my dashboard as default</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.delete_all">
-                <source>dashboard.administration.delete_all</source>
-                <target>Reset all the dashboards</target>
-            </trans-unit>
-            <trans-unit id="widget.editTitle">
-                <source>widget.editTitle</source>
-                <target>Edit title</target>
-            </trans-unit>
-            <trans-unit id="widget.deleteWidget">
-                <source>widget.deleteWidget</source>
-                <target>Delete widget</target>
-            </trans-unit>
             <trans-unit id="widget.configWidget">
                 <source>widget.configWidget</source>
                 <target>Widget configuration</target>
@@ -46,25 +14,9 @@
                 <source>widget.defaultConfig</source>
                 <target>Default configuration</target>
             </trans-unit>
-            <trans-unit id="reset_widgets">
-                <source>reset_widgets</source>
-                <target>Default widgets</target>
-            </trans-unit>
-            <trans-unit id="action.validate">
-                <source>action.validate</source>
-                <target>Validate</target>
-            </trans-unit>
-            <trans-unit id="widget.postit.title">
-                <source>widget.postit.title</source>
-                <target>Post-It</target>
-            </trans-unit>
             <trans-unit id="widget.print">
                 <source>widget.print</source>
                 <target>Print</target>
-            </trans-unit>
-            <trans-unit id="widget.stats.title">
-                <source>widget.stats.title</source>
-                <target>Statistics (configurable)</target>
             </trans-unit>
             <trans-unit id="text.config_stats">
                 <source>text.config_stats</source>
@@ -73,18 +25,6 @@
             <trans-unit id="widget.loadingError">
                 <source>widget.loadingError</source>
                 <target>The widget could not be loaded</target>
-            </trans-unit>
-            <trans-unit id="reset_widgets.confirm">
-                <source>reset_widgets.confirm</source>
-                <target>Reset to the default widgets? Your current dashboard will be replaced.</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.set_as_default.confirm">
-                <source>dashboard.administration.set_as_default.confirm</source>
-                <target>Use my dashboard as the default dashboard? The previous default dashboard will be deleted.</target>
-            </trans-unit>
-            <trans-unit id="dashboard.administration.delete_all.confirm">
-                <source>dashboard.administration.delete_all.confirm</source>
-                <target>Reset the dashboards of ALL users? This cannot be undone.</target>
             </trans-unit>
         </body>
     </file>
