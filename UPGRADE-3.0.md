@@ -133,16 +133,35 @@ grep -rn "config_form\|getConfigForm()\|createForm(" src/ templates/
 | Routes `add_widget`, `remove_widget`, `update_widget`, `update_title`, `render_widget`, `print_widget`, `widget_save_config`, `widget_reset_config`, `delete_my_widgets`, `/dashboard/admin/*` | `render_static_widget`, `print_static_widget`, `static_widget_save_config`, `static_widget_reset_config` |
 | Templates `dashboard/dashboard`, `widget/empty_widget`, `widget/post_it_widget`, `widget/includes/*` | — |
 | `app.js` and `app.css` in `bundles/lledashboard/dashboard/`, GridStack, the PDF export (html2pdf) | `staticapp.js`, `staticapp.css`, the print button |
+| `getTemplateForPrint()`, `getDataForPrint()`, template `widget/print_widget` | Override the print page, see below. `getCssTagsForPrint()` and `getJsTagsForPrint()` are kept |
+| `printable: false` given to the template of a widget | `isStaticPrintable()` returning `false` in the widget: the print button is displayed otherwise |
+| `exportable` (orientation, format) given to the template of a widget | Nothing, remove it: they are chosen in the print dialog of the browser |
+| CSS class `card-simplified` in the `widget_class` block | Nothing, remove it: the header is always visible |
 
 ```bash
 grep -rnE "getHeight|getX\(|getY\(|supportsAjax|setParams|this->(x|y|height) =" src/
 grep -rnE "Entity.Widget;|WidgetRepository|setDefaultWidgetsForUser|WidgetCompacter|DashboardController|PostIt" src/ config/
 grep -rnE "add_widget|remove_widget|update_widget|update_title|render_widget|print_widget|\bwidget_(save|reset)_config|delete_my_widgets" src/ templates/ assets/
 grep -rniE "lledashboard/dashboard/app\.|includes/_(buttons|config)|grid-?stack|lle-dashboard-input" templates/ assets/
+grep -rnE "get(Template|Data)ForPrint|print_widget|\bprintable\b|\bexportable\b|card-simplified" src/ templates/
 ```
 
 `base_widget.html.twig` keeps its path and its blocks. `widget_buttons` and `widget_config` are empty by default, the title
 is a text and no longer an input, and the `grid-stack-item` elements around the card are gone.
+
+If your widgets were printed with a header and a footer, override the print page. It is the same for every widget; test
+`widget.type` to change only some of them:
+
+```twig
+{# templates/bundles/LleDashboardBundle/dashboard/print_static_widget.html.twig #}
+{% extends '@!LleDashboard/dashboard/print_static_widget.html.twig' %}
+
+{% block body %}
+    <header>{{ app.user.userIdentifier }}</header>
+    {{ parent() }}
+    <footer>{{ 'now'|date('d/m/Y H:i') }}</footer>
+{% endblock %}
+```
 
 A controller of your application that received a `Widget` (an export for example) now receives the key of the widget in
 your provider. `StaticWidgetConfigService` applies the configuration of the user:
@@ -181,7 +200,7 @@ size. *Table `col-*` → size to be filled.*
 
 *Lot 4.2.* Projects extend `@LleDashboard/widget/base_widget.html.twig` (85 places in the inventory):
 path, blocks and Twig variables are **kept**, the frame changes (title, filters, "see all", refresh).
-*Blocks to be listed.* `widget/print_widget.html.twig` is kept.
+*Blocks to be listed.*
 
 Override of `dashboard/dashboard.html.twig` (one project): the page is now a tabbed page, rewrite
 the override.

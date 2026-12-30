@@ -24,10 +24,6 @@ interface WidgetTypeInterface
 
     public function getCacheTimeout(): ?int;
 
-    public function getTemplateForPrint(): string;
-
-    public function getDataForPrint(): array;
-
     public function getCssTagsForPrint(): array;
 
     public function getJsTagsForPrint(): array;
