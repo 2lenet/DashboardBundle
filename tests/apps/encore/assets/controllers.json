@@ -1,0 +1,25 @@
+{
+    "controllers": {
+        "@2lenet/dashboard2-bundle": {
+            "dashboard": {
+                "enabled": true,
+                "fetch": "eager"
+            },
+            "widget": {
+                "enabled": true,
+                "fetch": "eager"
+            },
+            "print": {
+                "enabled": true,
+                "fetch": "lazy"
+            }
+        },
+        "@symfony/ux-chartjs": {
+            "chart": {
+                "enabled": true,
+                "fetch": "lazy"
+            }
+        }
+    },
+    "entrypoints": []
+}

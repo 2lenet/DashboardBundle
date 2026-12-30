@@ -1,0 +1,52 @@
+# Shared with the application encore, which imports this file: its paths point at this application.
+framework:
+    secret: '%env(APP_SECRET)%'
+    session: true
+    form: true
+    csrf_protection: true
+    assets: true
+    default_locale: fr
+    enabled_locales: [fr, en, ar]
+    set_locale_from_accept_language: true
+    translator:
+        fallbacks: [fr]
+
+twig:
+    default_path: '%kernel.project_dir%/../assetmapper/templates'
+    form_themes: ['bootstrap_5_layout.html.twig']
+
+twig_component:
+    anonymous_template_directory: 'components/'
+    defaults: []
+
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+    orm:
+        auto_mapping: true
+
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: plaintext
+    providers:
+        users:
+            memory:
+                users:
+                    # Everything but ROLE_DASHBOARD_SECRET_WIDGET
+                    alice:
+                        password: alice
+                        roles:
+                            - ROLE_DASHBOARD_TEXT_WIDGET
+                            - ROLE_DASHBOARD_FILTER_WIDGET
+                            - ROLE_DASHBOARD_BROKEN_WIDGET
+                            - ROLE_DASHBOARD_INLINE_CHART_WIDGET
+                            - ROLE_DASHBOARD_CHART_WIDGET
+    firewalls:
+        dev:
+            pattern: ^/(assets|build)/
+            security: false
+        main:
+            http_basic: ~
+
+lle_dashboard:
+    static_widget_provider: App\WidgetProvider

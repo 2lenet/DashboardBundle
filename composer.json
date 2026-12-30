@@ -2,7 +2,7 @@
     "name": "2lenet/dashboard2-bundle",
     "type": "symfony-bundle",
     "description": "Dashboard bundle 2, widgets",
-    "keywords": ["dashboard"],
+    "keywords": ["dashboard", "symfony-ux"],
     "license": "MIT",
     "authors": [
         {
@@ -12,12 +12,12 @@
     ],
     "require": {
         "php": "^8.4",
+        "2lenet/crudit-ui-bundle": "dev-main",
         "doctrine/doctrine-bundle": "^2.10 || ^3.0",
         "doctrine/orm": "^2.10 || ^3.0",
-        "friendsofsymfony/jsrouting-bundle": "^2.2 || ^2.7 || ^3.0",
-        "symfony/dom-crawler": "^7.0 || ^8.0",
         "symfony/form": "^7.0 || ^8.0",
         "symfony/security-bundle": "^7.0 || ^8.0",
+        "symfony/stimulus-bundle": "^2.20 || ^3.0",
         "symfony/ux-chartjs": "^2.0 || ^3.0",
         "twig/twig": "^3.0"
     },
@@ -33,6 +33,7 @@
     },
     "minimum-stability": "stable",
     "require-dev": {
+        "symfony/asset-mapper": "^7.4 || ^8.0",
         "symfony/maker-bundle": "^1.50",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-doctrine": "^2.0",

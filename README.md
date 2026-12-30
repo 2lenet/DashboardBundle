@@ -1,4 +1,7 @@
-This bundle provides a dashboard with customizable widgets.
+This bundle provides a dashboard: the widgets, their order and their tabs are declared by the application, each user can
+configure what a widget displays.
+
+Upgrading from 2.x: see [UPGRADE-3.0.md](UPGRADE-3.0.md).
 
 ### Table of contents
 * [Installation](#installation)
@@ -6,15 +9,15 @@ This bundle provides a dashboard with customizable widgets.
 * [Recipes](#recipes)
   * [Troubleshooting](#troubleshooting)
   * [Templating](#templating)
-  * [Widget configuration](#widget-configuration)
   * [Widget cache](#widget-cache)
   * [Widget roles](#widget-roles)
-* [Static dashboard](#static-dashboard)
+* [Dashboard](#dashboard)
   * [Setup](#setup)
   * [Widget visibility](#widget-visibility)
   * [Tabs](#tabs)
   * [Per-user widget configuration](#per-user-widget-configuration)
-* [Understand the data structure](#understand-the-data-structure)
+  * [Printing a widget](#printing-a-widget)
+* [When a user is deleted](#when-a-user-is-deleted)
 
 # Installation
 
@@ -35,21 +38,60 @@ access_control:
     - { path: ^/dashboard, roles: ROLE_USER }
 ```
 
-The role allowed to set its dashboard as the default one, and to reset all the dashboards, is `ROLE_SUPER_ADMIN`.
-To use another one:
+The dashboard is displayed on `/` (route `homepage`) and on `/dashboard/static` (route `static_dashboard`). It needs a
+provider that declares your widgets, see [Setup](#setup).
 
-```yaml
-# config/packages/lle_dashboard.yaml
-lle_dashboard:
-    admin_role: ROLE_ADMIN
-```
-
-You will also need to update your database to have the widgets table.
+You will also need to update your database to have the table of the [configurations of the
+users](#per-user-widget-configuration).
 ```
 php bin/console make:migration
 php bin/console doctrine:migrations:migrate
 ```
 > :warning: Do not forget to check your migration file !
+
+## Assets
+
+The bundle is a [Symfony UX](https://symfony.com/bundles/StimulusBundle/current/index.html) package
+(`@2lenet/dashboard2-bundle`): Stimulus controllers and a compiled stylesheet, for AssetMapper and for Webpack Encore. The
+templates of the bundle load nothing: your layout does.
+
+- **AssetMapper**: the bundle registers its folder. Link the stylesheets in your layout, before yours:
+
+  ```twig
+  <link rel="stylesheet" href="{{ asset('@2lenet/crudit-ui-bundle/ui.css') }}">
+  <link rel="stylesheet" href="{{ asset('@2lenet/dashboard2-bundle/dashboard.css') }}">
+  ```
+
+- **Webpack Encore**: add the packages to your `package.json`, run `npm install`, import the stylesheets in your entry
+  point, and build again:
+
+  ```json
+  "@2lenet/crudit-ui-bundle": "file:vendor/2lenet/crudit-ui-bundle/assets",
+  "@2lenet/dashboard2-bundle": "file:vendor/2lenet/dashboard2-bundle/assets"
+  ```
+
+  ```js
+  import '@2lenet/crudit-ui-bundle/dist/ui.css';
+  import '@2lenet/dashboard2-bundle/dist/dashboard.css';
+  ```
+
+In both cases, the controllers must be in `assets/controllers.json` (Flex adds them), then run
+`php bin/console cache:clear`:
+
+```json
+"@2lenet/dashboard2-bundle": {
+    "dashboard": {"enabled": true, "fetch": "eager"},
+    "widget": {"enabled": true, "fetch": "eager"},
+    "print": {"enabled": true, "fetch": "lazy"}
+}
+```
+
+Keep `@symfony/ux-chartjs` there if you use the chart widget. If your project has no Stimulus yet, see the
+[installation of CruditUiBundle](https://github.com/2lenet/CruditUiBundle/blob/main/docs/installation.md#project-created-before-stimulus-encore).
+
+The pages of the bundle extend your `base.html.twig`, which must have the blocks `page_title`, `head_stylesheets`,
+`head_javascript`, `body` and `main`, and load your stylesheets and your JavaScript outside of `body`: the print page
+rewrites it.
 
 ## Creating widgets
 
@@ -73,8 +115,8 @@ use Lle\DashboardBundle\Widgets\AbstractWidget;
 | ---      | ---      |
 | render   | **Mandatory.** Return a string that will be the widget content. |
 | getName  | Get the widget title that will appear in the header. It will be translated by default. |
-| supports | If this method returns false, the users won't be able to see or add it. |
-| supportsAjax | NOT SUPPORTED YET |
+| supports | If this method returns false, the users won't be able to see it. |
+| getConfigFormType | The form each user can configure the widget with, see [Per-user widget configuration](#per-user-widget-configuration). |
 
 # Recipes
 
@@ -89,13 +131,10 @@ How do I get the logged user ?!
 * Use $this->security->getUser().
 
 Why is the dashboard ugly/not working ?!
-* `bin/console asset:install`.
+* Check that the stylesheets are linked and the controllers enabled, see [Assets](#assets).
 
 Why do I get a 404 ?
 * RTFM. Add the routes as specified above.
-
-When I add a widget, they appear *very* far in the bottom ?!
-* The widgets are added below the most bottom existing widget. You may have a widget that does not appear.
 
 *Feel free to add more*
 
@@ -118,145 +157,22 @@ public function render()
 }
 ```
 
-Note that base template uses Bootstrap 5 cards. Various blocks exists to override the base template.
-
-If you want to hide the header of a widget, and only show it on hover : you must add the following lines in the template of your widget :
-```twig
-{% block widget_class %}
-    card-simplified
-{% endblock %}
-```
-
-
-By default, there is a button to export a widget as PDF. You can remove this feature :
-
-Example :
-```php
-public function render()
-{
-    return $this->twig("widget/pasta_widget.html.twig", [
-        "data" => $data,
-        "exportable" => false
-    ]);
-}
-```
-
-You can define two parameters to configure your export : orientation (portrait or landscape) and format (a4, a3, a2, ...)
-
-Example :
-```php
-public function render()
-{
-    return $this->twig("widget/pasta_widget.html.twig", [
-        "data" => $data,
-        "exportable" => [
-            "orientation" => "landscape",
-            "format" => "a3"
-        ],
-    ]);
-}
-```
-
-
-## Widget configuration
-
-Each widget is individually configurable. The property "config" in the widgets is a JSON field where you can put anything you like.
-By default, this field is used by the configuration form.
-
-If you want to add a configuration form, you can use the createForm() method, which works like the Controller one.
-Then, you need to pass the form as a variable named `config_form` to the template.
-
-Example:
-```php
-public function render()
-{
-    $form = $this->createForm(InterventionWidgetType::class);
-    
-    return $this->twig("widget/cake_widget.html.twig", [
-        "data" => $data,
-        "config_form" => $form->createView()
-    ]);
-}
-```
-
-```php
-class InterventionWidgetType extends AbstractType
-{
-    public function buildForm(FormBuilderInterface $builder, array $options): void
-    {
-        $builder
-            ->add('etat', ChoiceType::class, [
-                'choices' => $yourChoices
-            ])
-        ;
-    }
-    
-    public function configureOptions(OptionsResolver $resolver): void
-    {
-        $resolver->setDefaults([
-            // Configure your form options here
-        ]);
-    }
-}
-```
-
-The result of the form will overwrite the config property, in a JSON format.
-
-### Validating the config
-
-The dashboard saves what the browser posts, so the config must be validated on the server. Override
-`getConfigForm()` and return the form your widget displays (the one created by `createForm()`): the posted config is
-submitted to it and is only saved when the form is valid (otherwise the answer is a 422 with the errors).
-
-```php
-public function getConfigForm(): FormInterface
-{
-    // createForm() has no csrf_protection by default: the save request already carries the token of the dashboard
-    return $this->createForm(InterventionWidgetType::class);
-}
-
-public function render()
-{
-    return $this->twig("widget/cake_widget.html.twig", [
-        "config_form" => $this->getConfigForm()->createView(),
-    ]);
-}
-```
-
-Without `getConfigForm()`, the config is only checked for its shape: scalars in at most 3 levels of arrays, 64 KB at
-most. Never trust `getConfig()` more than that in such a widget: cast and bound what you use.
-
-To retrieve your form value in the widget : `$this->getConfig("etat");`
+Note that base template uses Bootstrap 5 cards. Various blocks exists to override the base template: `widget_class`,
+`card_header`, `widget_title`, `widget_buttons`, `card_body`, `widget_body`, `widget_config` and `card_footer`.
 
 ## Widget cache
 
-Widgets are cached for 5 minutes, to avoid doing calculations everytime, especially for big charts.  
-The cache is based on a cache key, if the value of the key changes, the cache is refreshed, whether 5 minutes have passed or not.
-
-You can change the timeout and the cache key with the following :
-
-```php
-public function getCacheKey(): string
-{
-    return $this->getId() . "_" .md5($this->config);
-}
-
-public function getCacheTimeout(): int
-{
-    return 300;
-}
-```
-
-If you want to disable the cache for a widget, just make sure that getCacheTimeout returns 0.
+> :warning: The dashboard does not cache its widgets yet: `getCacheKey()` and `getCacheTimeout()` have no effect for now.
+> If a widget is expensive to compute, cache its data yourself.
 
 ## Widget roles
 Widgets have roles on them, generated from the name.  
-Example : PostIt => ROLE_DASHBOARD_POST_IT
+Example : ChartWidget => ROLE_DASHBOARD_CHART_WIDGET
 
 If you want to change this behaviour, simply override supports(), or add a voter.
 
 ## Add/configure a chartJS widget
-Once configured, this widget allows the user to obtain a chart based on the application provided charts configuration.
+Once configured (with the config button of the widget), this widget allows the user to obtain a chart based on the application provided charts configuration.
 To do this, you need to create the different possible configurations and generate the data accordingly.
 
 First, implements the ChartProviderInterface on your class (Repository, Service, ...).
@@ -351,27 +267,17 @@ A full example with a table KPI and KPI Value to graph arbitrary datas:
 ```
 
 
-# Static dashboard
+# Dashboard
 
-The bundle provides a static dashboard mode that displays a fixed list of widgets, without any user customization of the layout (no drag, no add/remove). A widget can still let each user [configure its data](#per-user-widget-configuration), typically to filter it.
+The dashboard displays a fixed list of widgets, without any user customization of the layout. A widget can still let each user [configure its data](#per-user-widget-configuration), typically to filter it.
 The list of widgets to render is supplied by a service that the application must implement, and can be displayed on a single screen or [split into tabs](#tabs).
 
 ## Setup
 
 ### 1. Route
 
-Point your home route (or any route you want) to `StaticDashboardController::staticDashboard`:
-
-```yaml
-# config/routes/dashboard.yaml
-home:
-    path: /
-    controller: Lle\DashboardBundle\Controller\StaticDashboardController::staticDashboard
-dashboard:
-    resource: "@LleDashboardBundle/Resources/config/routes.yaml"
-```
-
-The static dashboard is also available out of the box at `/dashboard/static`.
+The routes of the bundle display it on `/` (`homepage`) and `/dashboard/static` (`static_dashboard`). To use `/` for
+something else, declare your own route on this path before the ones of the bundle.
 
 ### 2. Implement the static widget provider (mandatory)
 
@@ -493,11 +399,11 @@ lle_dashboard:
     static_widget_provider: App\Service\Dashboard\StaticWidgetProvider
 ```
 
-The key defaults to `null`: the alias is then simply not registered, so the rest of the bundle (and any project not using the static dashboard) works normally, and only the `/dashboard/static` routes fail — at request time, not at container compile time.
+The key defaults to `null`: the alias is then simply not registered, and the dashboard fails — at request time, not at container compile time.
 
 ### 4. Widget sizing
 
-In static mode, widgets are laid out in a Bootstrap grid. The default CSS class is computed from `getWidth()` (the GridStack column count maps to `col-md-{width}`).
+Widgets are laid out in a Bootstrap grid. The default CSS class is computed from `getWidth()` (`col-md-{width}`).
 
 You can override this per widget by implementing `getStaticCssClass()`. For example, `DossierWorkflow` in this project takes the full row:
 
@@ -509,36 +415,28 @@ public function getStaticCssClass(): string
 }
 ```
 
-### 5. Custom static rendering
+### 5. Rendering
 
-By default, `renderStatic()` calls `render()`. Override it in your widget to provide a different rendering in static mode:
-
-```php
-public function renderStatic(): string
-{
-    return $this->twig('widget/my_widget_static.html.twig', [
-        'data' => $this->getData(),
-    ]);
-}
-```
-
-The ajax refresh route `/dashboard/render_static_widget/{staticIndex}` calls `getWidget($staticIndex)` on your provider, checks the widget's role, then calls `renderStatic()` on it. With the provider above, `staticIndex` is `"workflow"`, `"boxs"`, etc. — the keys of `$this->widgets`.
+The dashboard calls `renderStatic()`, which calls `render()` by default. The ajax route
+`/dashboard/render_static_widget/{staticIndex}` calls `getWidget($staticIndex)` on your provider and checks the widget's
+role first. With the provider above, `staticIndex` is `"workflow"`, `"boxs"`, etc. — the keys of `$this->widgets`.
 
 ### 6. Assets
 
-The javascript of the static dashboard (ajax loading of the widgets, tabs) ships in the bundle's compiled
-`staticapp.js`, which the template already loads. After upgrading the bundle, refresh the published assets:
+The widgets and the tabs need the Stimulus controllers of the bundle, see [Assets](#assets).
 
-```
-php bin/console assets:install
-```
+A widget that draws its own chart (`new Chart(...)` in its template) needs Chart.js, which your project provides:
 
-> :warning: Up to 2.6.x this javascript was inlined in the template. If the published assets are not refreshed, the
-> widget cards stay on their loading spinner.
+```js
+// assets/app.js
+import Chart from 'chart.js/auto';
+
+window.Chart = Chart;
+```
 
 ## Widget visibility
 
-The static dashboard applies the same role check as the standard dashboard: a widget whose `supports()` returns
+The role of a widget is checked: a widget whose `supports()` returns
 `false` — by default `ROLE_DASHBOARD_<WIDGET_NAME>`, see [Widget roles](#widget-roles) — is not displayed, and its
 content cannot be fetched either.
 
@@ -546,9 +444,8 @@ content cannot be fetched either.
 - The ajax route `render_static_widget` answers **404** for an unknown key, and **403** for a widget the user is not
   granted.
 
-> :warning: Up to 2.6.x, the static dashboard displayed every widget returned by the provider, whatever its role.
-> When you migrate a standard dashboard to a static one — or upgrade from 2.6.x — make sure the groups that must see
-> a widget are actually granted its role, otherwise the widget silently disappears from the dashboard.
+> :warning: Make sure the groups that must see a widget are actually granted its role, otherwise the widget silently
+> disappears from the dashboard.
 
 ## Tabs
 
@@ -599,8 +496,8 @@ A few things worth noting:
 - **The widgets of a tab are only fetched the first time that tab is displayed.** Besides saving requests, this is what
   lets a widget compute its own width: a table or a chart rendered inside a hidden pane would size itself against a
   zero-width container.
-- The tab bar is plain Bootstrap 5 markup (`nav-tabs` + `tab-content`) driven by the bundle's own javascript: there is
-  nothing else to load, and the widget templates need no change.
+- The tab bar is plain Bootstrap 5 markup (`nav-tabs` + `tab-content`) driven by the Stimulus controllers of the
+  bundle: the widget templates need no change.
 
 ## Per-user widget configuration
 
@@ -669,14 +566,6 @@ entity). Generate the migration in your application:
 bin/console doctrine:migrations:diff
 ```
 
-> :warning: **Upgrading an application that already uses the standard dashboard**: the widgets table is now prefixed
-> like every 2LE bundle's tables, `widgets` became `lle_dashboard_widget`. `doctrine:migrations:diff` sees a dropped
-> table and a new one — **do not keep that DROP/CREATE**, it deletes every user's dashboard. Rename the table instead:
->
-> ```php
-> $this->addSql('RENAME TABLE widgets TO lle_dashboard_widget');
-> ```
-
 ### How it works
 
 - **Stored as posted, typed when read.** The submitted values are stored as the browser sent them (ids, strings), the
@@ -705,9 +594,6 @@ bin/console doctrine:migrations:diff
   });
   ```
 
-> The config form is only available on the static dashboard. On the standard dashboard, a widget keeps passing its
-> own `config_form` to its template, see [Widget configuration](#widget-configuration).
-
 ## Printing a widget
 
 Every static widget gets a print button, next to its config button, rendered by the bundle outside of the widget's
@@ -717,7 +603,7 @@ and the browser's print dialog opens once the page is loaded. The route applies 
 `render_static_widget`.
 
 The page extends your `base.html.twig`, without its navigation (`body` block), so the widget keeps the application's
-styles. `getCssTagsForPrint()` / `getJsTagsForPrint()` add Encore entries to it, as on the standard dashboard.
+styles. `getCssTagsForPrint()` / `getJsTagsForPrint()` add Encore entries to it (they have no effect under AssetMapper).
 
 A widget sized for the dashboard grid (fixed height, scroll box, collapsed rows...) usually needs a few print rules:
 the widget is wrapped in `.lle-dashboard-print`, so scope them under it in your own stylesheet:
@@ -741,21 +627,10 @@ public function isStaticPrintable(): bool
 
 # When a user is deleted
 
-The widgets and the static widget configurations are linked to the user by value only (there is no foreign key), so
+The configurations of the widgets are linked to the user by value only (there is no foreign key), so
 they stay in the database when the user is deleted. Remove them when you delete the user, for example in a Doctrine
 `preRemove` listener or in your delete action:
 
 ```php
-$widgetRepository->deleteMyWidgets($user->getId());
 $staticWidgetConfigRepository->removeByUserIdentifier($user->getUserIdentifier());
 ```
-
-# Understand the data structure
-
-Widget Entity <--> Widget Type <--> DashboardController
-
-A WidgetType (eg. PostItWidget) is simply a *definition* that will be used by the controller.  
-When an user adds a widget, it will create a distinct entity.  
-A widget may have multiple entities for the same type. For example, an user may have multiple post-its with different contents.
-
-Some widgets do not have an user_id filled in. They are the default widgets, which may only be created by the super admin (using the buttons in the dashboard)

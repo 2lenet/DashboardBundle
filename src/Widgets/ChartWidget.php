@@ -3,7 +3,6 @@
 namespace Lle\DashboardBundle\Widgets;
 
 use Lle\DashboardBundle\Form\ChartWidgetType;
-use Symfony\Component\Form\FormInterface;
 
 class ChartWidget extends AbstractWidget
 {
@@ -25,23 +24,21 @@ class ChartWidget extends AbstractWidget
         }
 
         return $this->twig('@LleDashboard/widget/chart_widget.html.twig', [
-            'widget' => $this,
-            'config_form' => $this->getConfigForm()->createView(),
             'chart' => $chart,
         ]);
+    }
+
+    public function getConfigFormType(): string
+    {
+        return ChartWidgetType::class;
     }
 
     /**
      * The form only accepts the charts the providers list.
      */
-    public function getConfigForm(): FormInterface
+    public function getConfigFormOptions(): array
     {
-        $config = $this->getConfig('chart', '');
-
-        return $this->createForm(ChartWidgetType::class, null, [
-            'config' => is_string($config) ? $config : '',
-            'chartList' => $this->getChartList(),
-        ]);
+        return ['chartList' => $this->getChartList()];
     }
 
     public function getName(): string

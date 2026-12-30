@@ -17,6 +17,7 @@ class StaticDashboardController extends AbstractController
 {
     public const string RESET_CSRF_TOKEN_PREFIX = 'static_widget_reset_';
 
+    #[Route('/', name: 'homepage', methods: ['GET'])]
     #[Route('/dashboard/static', name: 'static_dashboard')]
     public function staticDashboard(StaticDashboardService $staticDashboard): Response
     {
@@ -28,7 +29,7 @@ class StaticDashboardController extends AbstractController
         ]);
     }
 
-    #[Route('/dashboard/render_static_widget/{staticIndex}', name: 'render_static_widget', options: ['expose' => true])]
+    #[Route('/dashboard/render_static_widget/{staticIndex}', name: 'render_static_widget')]
     public function renderStaticWidget(
         StaticDashboardService $staticDashboard,
         StaticWidgetConfigService $widgetConfig,
@@ -43,7 +44,7 @@ class StaticDashboardController extends AbstractController
         );
     }
 
-    #[Route('/dashboard/print_static_widget/{staticIndex}', name: 'print_static_widget', options: ['expose' => true])]
+    #[Route('/dashboard/print_static_widget/{staticIndex}', name: 'print_static_widget')]
     public function printStaticWidget(
         StaticDashboardService $staticDashboard,
         StaticWidgetConfigService $widgetConfig,

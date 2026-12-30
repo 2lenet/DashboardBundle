@@ -1,0 +1,55 @@
+{
+    "type": "project",
+    "description": "Test application of DashboardBundle, without CruditBundle, under AssetMapper",
+    "license": "proprietary",
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "2lenet/dashboard2-bundle": "@dev",
+        "doctrine/doctrine-bundle": "^3.0",
+        "doctrine/orm": "^3.0",
+        "symfony/asset": "^8.0",
+        "symfony/asset-mapper": "^8.0",
+        "symfony/console": "^8.0",
+        "symfony/dotenv": "^8.0",
+        "symfony/form": "^8.0",
+        "symfony/framework-bundle": "^8.0",
+        "symfony/http-client": "^8.0",
+        "symfony/maker-bundle": "^1.50",
+        "symfony/runtime": "^8.0",
+        "symfony/security-bundle": "^8.0",
+        "symfony/security-csrf": "^8.0",
+        "symfony/stimulus-bundle": "^3.0",
+        "symfony/translation": "^8.0",
+        "symfony/twig-bundle": "^8.0",
+        "symfony/ux-chartjs": "^3.0",
+        "symfony/validator": "^8.0",
+        "symfony/yaml": "^8.0",
+        "twig/extra-bundle": "^3.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "symfony/runtime": true
+        },
+        "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "repositories": [
+        {
+            "name": "dashboard",
+            "type": "path",
+            "url": "../../../",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "2lenet/dashboard2-bundle": "3.0.0-dev"
+                }
+            }
+        }
+    ]
+}

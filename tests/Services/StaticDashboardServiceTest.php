@@ -8,6 +8,7 @@ use Lle\DashboardBundle\Contracts\WidgetTypeInterface;
 use Lle\DashboardBundle\Dto\StaticTab;
 use Lle\DashboardBundle\Service\StaticDashboardService;
 use Lle\DashboardBundle\Widgets\AbstractWidget;
+use Lle\Tests\Fixtures\FilterableWidget;
 use PHPUnit\Framework\TestCase;
 
 class StaticDashboardServiceTest extends TestCase
@@ -29,6 +30,38 @@ class StaticDashboardServiceTest extends TestCase
         $service = new StaticDashboardService($this->createProvider([]));
 
         $this->assertNull($service->getWidget('unknown'));
+    }
+
+    public function testEveryWidgetHasItsOwnId(): void
+    {
+        $shared = new FilterableWidget();
+        $service = new StaticDashboardService($this->createProvider([
+            'first' => new FilterableWidget(),
+            'numbered' => (new FilterableWidget())->setId(2),
+            'shared' => $shared,
+            'shared_again' => $shared,
+        ]));
+
+        $ids = array_map(
+            static fn (string $key): ?int => $service->getWidget($key)?->getId(),
+            ['first', 'numbered', 'shared', 'shared_again', 'first'],
+        );
+
+        $this->assertSame([1, 2, 3, 4, 1], $ids);
+        $this->assertSame(0, $shared->getId());
+    }
+
+    public function testAWidgetOutsideOfTheDashboardIsReturnedAsIs(): void
+    {
+        $plain = $this->createStub(WidgetTypeInterface::class);
+        $hidden = new FilterableWidget();
+        $provider = $this->createStub(StaticWidgetProviderInterface::class);
+        $provider->method('getMyWidgets')->willReturn(['plain' => $plain]);
+        $provider->method('getWidget')->willReturnMap([['plain', $plain], ['hidden', $hidden]]);
+        $service = new StaticDashboardService($provider);
+
+        $this->assertSame($plain, $service->getWidget('plain'));
+        $this->assertSame($hidden, $service->getWidget('hidden'));
     }
 
     public function testIsGrantedReflectsWidgetSupports(): void

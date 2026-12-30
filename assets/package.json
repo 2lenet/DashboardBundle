@@ -1,0 +1,43 @@
+{
+    "name": "@2lenet/dashboard2-bundle",
+    "description": "DashboardBundle: Stimulus controllers and compiled CSS of the dashboard",
+    "version": "3.0.0",
+    "license": "MIT",
+    "private": true,
+    "type": "module",
+    "symfony": {
+        "controllers": {
+            "dashboard": {
+                "main": "dist/controllers/dashboard_controller.js",
+                "webpackMode": "eager",
+                "fetch": "eager",
+                "enabled": true
+            },
+            "widget": {
+                "main": "dist/controllers/widget_controller.js",
+                "webpackMode": "eager",
+                "fetch": "eager",
+                "enabled": true
+            },
+            "print": {
+                "main": "dist/controllers/print_controller.js",
+                "webpackMode": "lazy",
+                "fetch": "lazy",
+                "enabled": true
+            }
+        },
+        "importmap": {
+            "@hotwired/stimulus": "^3.0.0"
+        }
+    },
+    "peerDependencies": {
+        "@hotwired/stimulus": "^3.0.0"
+    },
+    "devDependencies": {
+        "sass": "^1.77.0"
+    },
+    "scripts": {
+        "build": "sass --no-source-map --style=compressed styles/dashboard.scss dist/dashboard.css",
+        "check": "node scripts/check-build.mjs"
+    }
+}

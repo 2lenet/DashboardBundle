@@ -22,11 +22,8 @@ services:
         resource: '../../Repository/*'
 
     Lle\DashboardBundle\Service\WidgetProvider:
-        class: Lle\DashboardBundle\Service\WidgetProvider
         public: true
         arguments:
-            - '@doctrine.orm.entity_manager'
-            - '@security.token_storage'
             - !tagged_iterator lle_dashboard.widget
 
     Lle\DashboardBundle\Service\StaticDashboardService:
@@ -35,10 +32,6 @@ services:
             - '@?Lle\DashboardBundle\Contracts\StaticWidgetProviderInterface'
 
     Lle\DashboardBundle\Service\StaticWidgetConfigService: ~
-
-    Lle\DashboardBundle\Service\WidgetCompacterService:
-        arguments:
-            - '@doctrine.orm.entity_manager'
 
     Lle\DashboardBundle\Maker\MakeWidget:
         arguments:

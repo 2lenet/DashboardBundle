@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ ui_lang() }}" dir="{{ ui_dir() }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block page_title %}{% endblock %}</title>
+        <link rel="icon" href="data:,">
+        {# AssetMapper, or Webpack Encore #}
+        {% guard function importmap %}
+            <link rel="stylesheet" href="{{ asset('@2lenet/crudit-ui-bundle/ui.css') }}">
+            <link rel="stylesheet" href="{{ asset('@2lenet/dashboard2-bundle/dashboard.css') }}">
+            {{ importmap('app') }}
+        {% else %}
+            {{ encore_entry_link_tags('app') }}
+            {{ encore_entry_script_tags('app') }}
+        {% endguard %}
+        {% block head_stylesheets %}{% endblock %}
+        {% block head_javascript %}{% endblock %}
+    </head>
+    <body>
+        {% block body %}
+            <main>{% block main %}{% endblock %}</main>
+        {% endblock %}
+    </body>
+</html>

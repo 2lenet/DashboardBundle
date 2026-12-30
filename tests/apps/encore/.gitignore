@@ -1,0 +1,11 @@
+/var/
+/vendor/
+/public/assets/
+/public/bundles/
+/composer.lock
+/assets/vendor/
+/config/reference.php
+/config/schema.json
+/node_modules/
+/package-lock.json
+/public/build/

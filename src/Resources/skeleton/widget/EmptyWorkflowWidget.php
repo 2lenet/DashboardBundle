@@ -16,7 +16,6 @@ class <?= $classname ?> extends AbstractWidget
         private <?= $entity ?>Repository $<?= strtolower($entity) ?>Repository,
         private Registry $workflows,
     ) {
-        $this->height = 2;
         $this->width = 6;
     }
 

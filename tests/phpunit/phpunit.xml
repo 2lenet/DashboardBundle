@@ -12,6 +12,7 @@
     <testsuites>
         <testsuite name="default">
             <directory>../</directory>
+            <exclude>../apps</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

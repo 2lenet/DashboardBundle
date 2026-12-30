@@ -1,7 +1,0 @@
-{
-  "bundles/dashboard/app.css": "/app.css",
-  "bundles/dashboard/app.js": "/app.js",
-  "bundles/dashboard/print.js": "/print.js",
-  "bundles/dashboard/staticapp.css": "/staticapp.css",
-  "bundles/dashboard/staticapp.js": "/staticapp.js"
-}

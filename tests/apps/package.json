@@ -1,0 +1,12 @@
+{
+    "private": true,
+    "description": "Smoke test of the test applications of DashboardBundle",
+    "type": "module",
+    "scripts": {
+        "smoke": "node smoke.mjs"
+    },
+    "devDependencies": {
+        "axe-core": "^4.14.0",
+        "playwright": "^1.65.1"
+    }
+}
