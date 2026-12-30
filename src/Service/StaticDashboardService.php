@@ -87,9 +87,20 @@ class StaticDashboardService
         return $visibleTabs;
     }
 
+    /**
+     * The templates of the widgets use widget.id in their html and their javascript: a widget without
+     * an id is given one, on a copy, as the widget is a service that can be displayed under several keys.
+     */
     public function getWidget(string $index): ?WidgetTypeInterface
     {
-        return $this->getProvider()->getWidget($index);
+        $widget = $this->getProvider()->getWidget($index);
+        if (!$widget instanceof AbstractWidget || $widget->getId()) {
+            return $widget;
+        }
+
+        $id = $this->generateWidgetId($index);
+
+        return $id === null ? $widget : (clone $widget)->setId($id);
     }
 
     /**
@@ -117,6 +128,36 @@ class StaticDashboardService
     public function isGranted(WidgetTypeInterface $widget): bool
     {
         return (bool) $widget->supports();
+    }
+
+    /**
+     * The first ids not used by the application, in the order of the provider: a widget has the same
+     * id for every user, whatever they are granted.
+     */
+    private function generateWidgetId(string $index): ?int
+    {
+        $widgets = $this->getProvider()->getMyWidgets();
+        $usedIds = array_filter(array_map(
+            static fn (WidgetTypeInterface $widget): ?int => $widget->getId(),
+            $widgets,
+        ));
+
+        $id = 0;
+        foreach ($widgets as $key => $widget) {
+            if ($widget->getId()) {
+                continue;
+            }
+
+            do {
+                $id++;
+            } while (in_array($id, $usedIds, true));
+
+            if ((string) $key === $index) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /**

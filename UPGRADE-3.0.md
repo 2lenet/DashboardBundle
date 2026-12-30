@@ -56,20 +56,8 @@ SELECT type, width, config FROM lle_dashboard_widget WHERE user_id IS NULL ORDER
 
 - **Width.** It was stored for each user, it is now the one of the widget: 4 columns out of 12 unless you set
   `protected ?int $width = 12;` in its class.
-- **Id.** `widget.id` was the id of the row in the database, it is now 0 for every widget. If your templates use it
-  (`<canvas id="{{ widget.id }}">`, `function draw{{ widget.id }}()`), give each widget its own id in your provider.
-  Otherwise only the first chart is drawn, with "Canvas is already in use" in the console:
-
-```php
-$id = 0;
-foreach ($this->widgets as $widget) {
-    $widget->setId(++$id);
-}
-```
-
-```bash
-grep -rn "widget\.id" templates/
-```
+- **Id.** `widget.id` was the id of the row in the database, it now depends on the order of your provider. It is still
+  different for each widget, your templates can use it, but do not store it.
 
 ### 1.2 Drop the table
 
